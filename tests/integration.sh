@@ -50,8 +50,24 @@ grep -q 'Started (pid' "$TESTHOME/start.log"
 grep -q 'token=' "$TESTHOME/start.log"
 URL=$("$ROOT/bin/dsh-web-cli" url)
 TOKEN=${URL#*token=}
-CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/?token=$TOKEN")
-[ "$CODE" = 200 ]
+# A fresh browser trade a token for a cookie through a redirect. Check the exchange and then
+# access the authenticated home with that cookie; do not print either credential.
+CODE=$(curl -s -D "$TESTHOME/headers" -o "$TESTHOME/page" -w '%{http_code}' "http://127.0.0.1:$PORT/?token=$TOKEN" 2>/dev/null || true)
+# The exchange returns a Set-Cookie + Location; the authenticated home must then be readable.
+if [ "$CODE" = 303 ] || [ "$CODE" = 302 ]; then
+  python3 - "$TESTHOME/headers" "$TESTHOME/cookie" <<'PY2'
+import sys
+raw=open(sys.argv[1],errors='ignore').read()
+for line in raw.splitlines():
+    if line.lower().startswith('set-cookie:'):
+        open(sys.argv[2],'w').write(line.split(':',1)[1].strip().split(';',1)[0]+'\n'); break
+PY2
+  CODE=$(curl -s --config - -o "$TESTHOME/page" -w '%{http_code}' "http://127.0.0.1:$PORT/" <<EOF
+header = "$(cat "$TESTHOME/cookie")"
+EOF
+)
+fi
+[ "$CODE" = 200 ] && grep -qi '<html\|<!doctype' "$TESTHOME/page"
 "$ROOT/bin/dsh-web-cli" status --json > "$TESTHOME/status.json"
 python3 - "$TESTHOME/status.json" "$PORT" "$VERSION" <<'PY'
 import json,sys

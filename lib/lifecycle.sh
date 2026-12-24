@@ -29,7 +29,11 @@ dsh_service_pid() {
   owner="$(lsof -nP -iTCP:"$DSH_WEB_PORT" -sTCP:LISTEN -t 2>/dev/null || true)"
   [ "$owner" = "$pid" ] || return 1
   command="$(ps -p "$pid" -o command= 2>/dev/null)" || return 1
-  [ "$command" = "$DSH_WEB_INSTALL --profile $DSH_WEB_PROFILE --no-open --host 127.0.0.1 --port $DSH_WEB_PORT" ] || return 1
+  # The upstream bin.js is a Node ESM script. Keep its shebang an implementation detail: a direct launch reports `node ENTRY ...`, while an env shebang can report `ENTRY ...`. Both must be exact argv, never substring matching.
+  case "$command" in
+    "$DSH_WEB_INSTALL --profile $DSH_WEB_PROFILE --no-open --host 127.0.0.1 --port $DSH_WEB_PORT"|"node $DSH_WEB_INSTALL --profile $DSH_WEB_PROFILE --no-open --host 127.0.0.1 --port $DSH_WEB_PORT") ;;
+    *) return 1 ;;
+  esac
   printf '%s\n' "$pid"
 }
 dsh_service_ready() {
