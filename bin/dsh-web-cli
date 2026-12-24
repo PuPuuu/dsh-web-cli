@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# dsh-web-cli: run the official npm CLI with a loopback Web UI. No desktop app required.
+set -euo pipefail
+ROOT=$(PWD=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P); printf '%s' "$PWD")
+# shellcheck source=../lib/common.sh
+source "$ROOT/lib/common.sh"
+# shellcheck source=../lib/config.sh
+source "$ROOT/lib/config.sh"
+# shellcheck source=../lib/runtime.sh
+source "$ROOT/lib/runtime.sh"
+# shellcheck source=../lib/lifecycle.sh
+source "$ROOT/lib/lifecycle.sh"
+# shellcheck source=../lib/versions.sh
+source "$ROOT/lib/versions.sh"
+# shellcheck source=../lib/platform.sh
+source "$ROOT/lib/platform.sh"
+# shellcheck source=../lib/endpoints.sh
+source "$ROOT/lib/endpoints.sh"
+usage() { cat <<'EOF'
+dsh-web-cli — official DeepSeek Harness browser UI in a lightweight background service
+
+  install [--minimum VERSION] [--auto-update] [--no-autostart] [--port PORT]
+      Install official npm DSH and a *separate* web profile. Default: no system autostart.
+      On Linux systemd --user; macOS login LaunchAgent. Uses a dedicated loopback port.
+  start | stop | restart | url | status [--json] | logs [LINES] | profile
+  version                     Installed, ready and target DSH versions
+  check                       Compare installed with target; no changes
+  upgrade [--dry-run]         Upgrade to reviewed stable pin; opt-in channel via env
+  auto-upgrade [--dry-run]    For launchd/systemd: no-op unless enabled and newer
+  doctor                      Prerequisites, instance separation and registration
+  remove                      Remove this instance's service files; keep data
+  help
+
+Instance: DSH_WEB_HOME default ~/.local/share/dsh-web-cli. No reads or writes of desktop ~/.dsh.
+URL: http://127.0.0.1:7788 — login token printed by `url`; open in browser to set up Models.
+No model API key, shared login, plugin or model server is included. CI does not start instances.
+Default install: official @deepseek-ai/dsh 0.3.0-rc.5, Node ^24.22.3 || >=26.13.1.
+Supported hosts: Linux/macOS, Bash, Python >=3.9, curl, lsof, npm, Node. WSL2 on Windows.
+Environment: DSH_WEB_HOME, DSH_WEB_PORT, DSH_WEB_PROFILE, DSH_WEB_CHANNEL,
+DSH_WEB_VERSION, DSH_WEB_AUTOUPDATE=1 (opt-in stable daily check).
+EOF
+}
+case "${1:-help}" in
+  -h|--help|help) usage; exit 0 ;;
+  *) dsh_config_check;;
+esac
+case "$1" in
+  install) shift; exec "$ROOT/scripts/install.sh" "$@";;
+  upgrade) shift; exec "$ROOT/scripts/update.sh" "$@";;
+  auto-upgrade) shift; exec "$ROOT/scripts/update.sh" --auto "$@";;
+  remove) shift; exec "$ROOT/scripts/install.sh" --remove "$@";;
+  profile) printf '%s\n' "$DSH_HOME/profiles/$DSH_WEB_PROFILE";;
+  version) dsh_version_report;;
+  check) dsh_update_check;;
+  url) dsh_service_url;;
+  logs) shift; dsh_service_logs "${1:-40}";;
+  status) shift; dsh_service_status "${1:-}";;
+  doctor) dsh_doctor;;
+  start) dsh_service_start;;
+  stop) dsh_service_stop;;
+  restart) dsh_service_stop && dsh_service_start;;
+  *) dsh_fail "Unknown command: $1"; usage >&2; exit 2;;
+esac

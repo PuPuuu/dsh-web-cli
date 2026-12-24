@@ -1,0 +1,11 @@
+dsh-web-cli
+Copyright (c) 2026 shkey
+
+This project is an unofficial, independently authored supervisor for the official
+DeepSeek Harness CLI npm package.
+
+Upstream software: DeepSeek Harness (https://github.com/deepseek-ai/deepseek-harness)
+Official npm package: @deepseek-ai/dsh (MIT at tested release 0.3.0-rc.5)
+DeepSeek Harness and its marks belong to their respective owners. Upstream
+code is installed from its own package distribution, not vendored here.
+Third-party plugins are not included. Their own licenses and terms apply.

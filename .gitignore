@@ -1,0 +1,13 @@
+# Private runtime, model keys, session databases, logs and generated state
+/state/
+/runtime/
+/runtime.previous/
+/runtime.candidate.*/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+__pycache__/
+*.pyc
+npm-debug.log*

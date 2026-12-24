@@ -1,0 +1,39 @@
+name: Bug report
+description: Include a reproducible failure in the wrapper, not an upstream model login problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Remove access tokens, cookies, API keys, conversations and private URLs before submitting. Use a disposable DSH_WEB_HOME if possible."
+  - type: input
+    id: wrapper
+    attributes:
+      label: dsh-web-cli version
+      placeholder: Commit or release tag
+    validations:
+      required: true
+  - type: input
+    id: dsh
+    attributes:
+      label: DSH installed/running versions
+      description: Paste `dsh-web-cli version` without any secrets.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, shell, Node and Python versions
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps and sanitized output
+      description: Do not paste the login URL or whole service log.
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: Does the upstream CLI work without the wrapper?
+      description: Mention tested version/command, or write unknown.
