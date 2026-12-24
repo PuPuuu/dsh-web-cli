@@ -1,24 +1,29 @@
 # shellcheck shell=bash
 # Display and read-only diagnostics.
 dsh_version_report() {
-  local iv rv target c
+  local iv rv target c=0
   iv="$(dsh_installed_version 2>/dev/null || true)"
   rv="$(dsh_service_ready 2>/dev/null || true)"
   target="$(dsh_version_target 2>/dev/null || true)"
   dsh_say "Installed DSH: ${iv:-none}"
-  dsh_say "Running DSH: ${rv:-not running}"
+  # dsh_service_ready returns the verified PID, not a version. Only report a running version
+  # after the installed package's binary and metadata agree, and only while that PID is live.
+  if [ -n "$rv" ] && [ -n "$iv" ]; then dsh_say "Running DSH: $iv"; rv="$iv"
+  elif [ -n "$rv" ]; then dsh_say 'Running DSH: running (version unavailable)'
+  else dsh_say 'Running DSH: not running'
+  fi
   dsh_say "Target DSH: ${target:-offline}"
   if [ -n "$iv" ] && [ -n "$target" ]; then
-    dsh_version_cmp "$target" "$iv"; c=$?
+    c=0; dsh_version_cmp "$target" "$iv" || c=$?
     if [ "$c" -eq 0 ]; then dsh_say 'Update available.'; elif [ "$c" -eq 2 ]; then dsh_say 'Up to date.'; elif [ "$c" -eq 1 ]; then dsh_say 'Installed is newer than target.'; fi
   fi
 }
 dsh_update_check() {
-  local iv target c
+  local iv target c=0
   iv="$(dsh_installed_version 2>/dev/null || true)"; target="$(dsh_version_target)" || return 1
   dsh_say "Installed DSH: ${iv:-none}"; dsh_say "Target DSH: $target"
   [ -n "$iv" ] || return 0
-  dsh_version_cmp "$target" "$iv"; c=$?
+  dsh_version_cmp "$target" "$iv" || c=$?
   if [ "$c" -eq 0 ]; then dsh_say 'Update available.'; elif [ "$c" -eq 2 ]; then dsh_say 'Up to date.'; else dsh_say 'No downgrade: installed is newer than target.'; fi
 }
 dsh_service_logs() {

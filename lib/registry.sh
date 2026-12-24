@@ -22,9 +22,9 @@ dsh_release_target() {
   printf '%s\n' "$target"
 }
 dsh_check() {
-  local iv target c; iv="$(dsh_installed_version 2>/dev/null || true)"; target="$(dsh_release_target)" || return 1
+  local iv target c=0; iv="$(dsh_installed_version 2>/dev/null || true)"; target="$(dsh_release_target)" || return 1
   dsh_say "Installed: ${iv:-none}"; dsh_say "Target (${DSH_WEB_CHANNEL}): $target"
   [ -n "$iv" ] || { dsh_say 'Not installed.'; return; }
-  dsh_version_cmp "$target" "$iv"; c=$?
-  if [ "$c" = 0 ]; then dsh_say 'Update available.'; elif [ "$c" = 2 ]; then dsh_say 'Up to date.'; else dsh_say 'No downgrade: installed release is newer than target.'; fi
+  dsh_version_cmp "$target" "$iv" || c=$?
+  if [ "$c" = 0 ]; then dsh_say 'Update available.'; elif [ "$c" = 2 ]; then dsh_say 'Up to date.'; elif [ "$c" = 1 ]; then dsh_say 'No downgrade: installed release is newer than target.'; else dsh_fail 'Could not compare installed and target versions.'; return 1; fi
 }

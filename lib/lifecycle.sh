@@ -83,6 +83,26 @@ PY
   [ -n "$p" ] || { dsh_fail 'Service not ready; see logs.'; return 1; }
   dsh_say "Started (pid $p)."; dsh_service_url
 }
+# Foreground mode is for an actual service manager, which tracks the exec'd Node PID.
+dsh_service_run() {
+  local offset start
+  dsh_service_ready >/dev/null 2>&1 && { dsh_fail 'Service is already running.'; return 1; }
+  [ -z "$(lsof -nP -iTCP:"$DSH_WEB_PORT" -sTCP:LISTEN -t 2>/dev/null || true)" ] || { dsh_fail "Port $DSH_WEB_PORT is already in use."; return 1; }
+  dsh_require lsof curl python3
+  dsh_installed_version >/dev/null || { dsh_fail 'Install required.'; return 1; }
+  mkdir -p "$DSH_WEB_HOME/logs" "$DSH_WEB_HOME/run" "$DSH_WEB_DSH_HOME" || return 1
+  touch "$DSH_WEB_LOG"; chmod 600 "$DSH_WEB_LOG" 2>/dev/null || true
+  offset=$(wc -l < "$DSH_WEB_LOG" | tr -d ' ')
+  start="$(dsh_process_start "$$")" || { dsh_fail 'Cannot record supervisor process birth.'; return 1; }
+  python3 - "$DSH_WEB_STATE" "$$" "$start" "$offset" "$DSH_WEB_PORT" "$DSH_WEB_HOME" "$DSH_WEB_INSTALL" <<'PY' || return 1
+import json,os,sys
+f,pid,start,offset,port,home,entry=sys.argv[1:]
+with open(f,'w') as out: json.dump({'pid':int(pid),'start':start,'log_start':int(offset),'port':int(port),'home':home,'entry':entry},out)
+os.chmod(f,0o600)
+PY
+  # Keep the PID/birth identity intact across exec so status, URL and stop verify this process.
+  exec "$DSH_WEB_INSTALL" --profile "$DSH_WEB_PROFILE" --no-open --host 127.0.0.1 --port "$DSH_WEB_PORT" >> "$DSH_WEB_LOG" 2>&1 < /dev/null
+}
 dsh_service_stop() {
   local pid
   dsh_require lsof curl python3

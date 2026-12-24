@@ -12,8 +12,9 @@ source "$ROOT/lib/versions.sh"
 source "$ROOT/lib/runtime.sh"
 # shellcheck source=../lib/lifecycle.sh
 source "$ROOT/lib/lifecycle.sh"
+# shellcheck source=../lib/endpoints.sh
+source "$ROOT/lib/endpoints.sh"
 # shellcheck source=../lib/platform.sh
-source "$ROOT/lib/platform.sh"
 dsh_config_check
 auto=0 dry=0
 for a in "$@"; do case "$a" in --auto) auto=1;; --dry-run) dry=1;; *) dsh_fail 'upgrade [--auto] [--dry-run]'; exit 2;; esac; done
@@ -21,8 +22,9 @@ iv="$(dsh_installed_version)" || { dsh_fail 'Install first.'; exit 1; }
 target="$(dsh_version_target)" || { dsh_fail 'Cannot resolve target version.'; exit 1; }
 dsh_is_version "$target" || { dsh_fail 'Invalid target version.'; exit 1; }
 dsh_say "Installed: $iv"; dsh_say "Target: $target"
-dsh_version_cmp "$target" "$iv"; c=$?
+c=0; dsh_version_cmp "$target" "$iv" || c=$?
 if [ "$c" -eq 1 ] || [ "$c" -eq 2 ]; then dsh_say 'Already current; no downgrade.'; exit 0; fi
+if [ "$c" -ne 0 ]; then dsh_fail 'Could not compare installed and target versions.'; exit 1; fi
 if [ "$dry" = 1 ]; then dsh_say 'Dry run: no changes.'; exit 0; fi
 if [ "$auto" = 1 ]; then [ "$DSH_WEB_AUTOUPDATE" = 1 ] || { dsh_fail 'Automatic updates not opted in.'; exit 1; }; fi
 [ -z "$(dsh_service_ready 2>/dev/null || true)" ] || { dsh_fail 'Stop service before upgrade.'; exit 1; }
@@ -46,7 +48,7 @@ import json,os,sys
 with open(sys.argv[1],'w') as f: json.dump({'version':sys.argv[2]},f)
 os.chmod(sys.argv[1],0o600)
 PY
-if ! "$ROOT/scripts/run.sh" start; then
+if ! dsh_service_start; then
   rm -rf -- "$DSH_WEB_RUNTIME"; mv "$previous" "$DSH_WEB_RUNTIME"
   python3 - "$DSH_WEB_META" "$iv" <<'PY'
 import json,os,sys

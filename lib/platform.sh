@@ -8,14 +8,15 @@ dsh_platform_install() {
     local agents="$HOME/Library/LaunchAgents" p="$HOME/Library/LaunchAgents/$DSH_WEB_LABEL.plist" up="$HOME/Library/LaunchAgents/$DSH_WEB_UPDATE_LABEL.plist" dest
     mkdir -p "$agents"
     for dest in "$p" "$up"; do
-      if [ -f "$dest" ] && ! grep -qF "$root/scripts/run.sh" "$dest"; then dsh_fail "Refusing to replace foreign launchd file $dest"; return 1; fi
+      if [ -f "$dest" ] && ! grep -qF "$root/bin/dsh-web-cli" "$dest"; then dsh_fail "Refusing to replace foreign launchd file $dest"; return 1; fi
     done
     plist_write() {
       local output="$1" label="$2" command="$3"
       "$py" - "$output" "$label" "$root" "$d" "$home" "$py" "$command" <<'PY' || return 1
 import sys,plistlib,pathlib
 out,label,root,home,dsh,py,cmd=sys.argv[1:]
-args=[py,root+'/scripts/run.sh']+([cmd,'--auto'] if cmd=='upgrade' else [cmd])
+mode='auto-upgrade' if cmd=='upgrade' else 'run'
+args=[py,root+'/bin/dsh-web-cli',mode]
 env={'DSH_WEB_HOME':home,'DSH_HOME':dsh,'DSH_WEB_AUTOUPDATE':'1' if cmd=='upgrade' else '0'}
 p={'Label':label,'ProgramArguments':args,'EnvironmentVariables':env,'StandardOutPath':home+'/logs/launchd-'+cmd+'.log','StandardErrorPath':home+'/logs/launchd-'+cmd+'.log'}
 if cmd=='upgrade': p['StartCalendarInterval']={'Hour':4,'Minute':17}
@@ -24,7 +25,7 @@ pathlib.Path(out).write_bytes(plistlib.dumps(p))
 PY
     }
     if [ -f "$p" ]; then launchctl unload "$p" >/dev/null 2>&1 || true; fi
-    plist_write "$p" "$DSH_WEB_LABEL" start && plutil -lint "$p" >/dev/null && launchctl load "$p" || return 1
+      plist_write "$p" "$DSH_WEB_LABEL" start && plutil -lint "$p" >/dev/null && launchctl load "$p" || return 1
     if [ "$auto" = 1 ]; then
       if [ -f "$up" ]; then launchctl unload "$up" >/dev/null 2>&1 || true; fi
       plist_write "$up" "$DSH_WEB_UPDATE_LABEL" upgrade && plutil -lint "$up" >/dev/null && launchctl load "$up" || return 1
@@ -34,13 +35,13 @@ PY
     local units="$HOME/.config/systemd/user" s="$HOME/.config/systemd/user/$DSH_WEB_LABEL.service"
     local u="$HOME/.config/systemd/user/$DSH_WEB_UPDATE_LABEL.service" t="$HOME/.config/systemd/user/$DSH_WEB_UPDATE_LABEL.timer"
     mkdir -p "$units"
-    if [ -f "$s" ] && ! grep -qF "$root/scripts/run.sh" "$s"; then dsh_fail "Refusing to replace foreign unit $s"; return 1; fi
+    if [ -f "$s" ] && ! grep -qF "$root/bin/dsh-web-cli" "$s"; then dsh_fail "Refusing to replace foreign unit $s"; return 1; fi
     cat > "$s" <<EOF
 [Unit]
 Description=dsh-web-cli official DSH loopback Web UI supervisor
 [Service]
 Type=simple
-ExecStart=$py $root/scripts/run.sh start
+ExecStart=$py $root/bin/dsh-web-cli run
 Restart=on-failure
 RestartSec=5
 Environment=DSH_WEB_HOME=$d
@@ -57,7 +58,7 @@ EOF
 Description=dsh-web-cli stable DSH update check
 [Service]
 Type=oneshot
-ExecStart=$py $root/scripts/run.sh upgrade --auto
+ExecStart=$py $root/bin/dsh-web-cli auto-upgrade
 Environment=DSH_WEB_HOME=$d
 Environment=DSH_HOME=$home
 Environment=DSH_WEB_AUTOUPDATE=1
@@ -81,11 +82,11 @@ dsh_platform_remove() {
   local p
   if [ "$(uname -s)" = Darwin ]; then
     for p in "$HOME/Library/LaunchAgents/$DSH_WEB_LABEL.plist" "$HOME/Library/LaunchAgents/$DSH_WEB_UPDATE_LABEL.plist"; do
-      if [ -f "$p" ] && grep -qF "$DSH_WEB_DIR/scripts/run.sh" "$p"; then launchctl unload "$p" >/dev/null 2>&1 || true; mv "$p" "$DSH_WEB_HOME/$(basename "$p").removed" || return 1; fi
+      if [ -f "$p" ] && grep -qF "$DSH_WEB_DIR/bin/dsh-web-cli" "$p"; then launchctl unload "$p" >/dev/null 2>&1 || true; rm -f "$p" || return 1; fi
     done
   elif command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
     for p in "$HOME/.config/systemd/user/$DSH_WEB_LABEL.service" "$HOME/.config/systemd/user/$DSH_WEB_UPDATE_LABEL.service" "$HOME/.config/systemd/user/$DSH_WEB_UPDATE_LABEL.timer"; do
-      if [ -f "$p" ] && grep -qF "$DSH_WEB_DIR/scripts/run.sh" "$p"; then systemctl --user disable --now "$(basename "$p")" >/dev/null 2>&1 || true; mv "$p" "$DSH_WEB_HOME/$(basename "$p").removed" || return 1; fi
+      if [ -f "$p" ] && grep -qF "$DSH_WEB_DIR/bin/dsh-web-cli" "$p"; then systemctl --user disable --now "$(basename "$p")" >/dev/null 2>&1 || true; rm -f "$p" || return 1; fi
     done
     systemctl --user daemon-reload >/dev/null 2>&1 || true
   fi

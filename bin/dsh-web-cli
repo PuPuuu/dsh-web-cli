@@ -19,10 +19,11 @@ source "$ROOT/lib/endpoints.sh"
 usage() { cat <<'EOF'
 dsh-web-cli — official DeepSeek Harness browser UI in a lightweight background service
 
-  install [--minimum VERSION] [--auto-update] [--no-autostart] [--port PORT]
+  install [--no-autostart] [--autostart] [--auto-update] [--port PORT]
       Install official npm DSH and a *separate* web profile. Default: no system autostart.
       On Linux systemd --user; macOS login LaunchAgent. Uses a dedicated loopback port.
   start | stop | restart | url | status [--json] | logs [LINES] | profile
+  run                         Foreground supervisor process for launchd/systemd
   version                     Installed, ready and target DSH versions
   check                       Compare installed with target; no changes
   upgrade [--dry-run]         Upgrade to reviewed stable pin; opt-in channel via env
@@ -57,6 +58,7 @@ case "$1" in
   status) shift; dsh_service_status "${1:-}";;
   doctor) dsh_doctor;;
   start) dsh_service_start;;
+  run) dsh_service_run;;
   stop) dsh_service_stop;;
   restart) dsh_service_stop && dsh_service_start;;
   *) dsh_fail "Unknown command: $1"; usage >&2; exit 2;;
