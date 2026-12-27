@@ -81,7 +81,17 @@ PY
     sleep 1
   done
   [ -n "$p" ] || { dsh_fail 'Service not ready; see logs.'; return 1; }
-  dsh_say "Started (pid $p)."; dsh_service_url
+  dsh_say "Started (pid $p)."
+  # The port can accept DSH auth before the `dsh web: ...?token=` line is
+  # flushed to the managed log. Wait for that line before returning success;
+  # otherwise callers see rc=1 while a healthy process is still running.
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if dsh_service_url; then return 0; fi
+    kill -0 "$p" 2>/dev/null || { dsh_fail 'DSH exited before its login URL was available.'; return 1; }
+    sleep 1
+  done
+  dsh_fail 'Service is running, but its login URL was not readable; retry url or inspect logs.'
+  return 1
 }
 # Foreground mode is for an actual service manager, which tracks the exec'd Node PID.
 dsh_service_run() {
