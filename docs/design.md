@@ -13,10 +13,10 @@
 | 官方 `@deepseek-ai/dsh` 官方 web-app bundle | 上游托管核心与前端，不自研兼容协议 | 上游接口变化需跟随；有版本和 Node 约束 |
 | 本地 npm prefix，不 `npm -g` | 与桌面、系统或其他项目隔离；可回滚 | 每个实例有独立磁盘副本 |
 | 本机 loopback HTTP + 上游 token | 无需再起 Electron 浏览器；保留上游认证 | 需要实际浏览器；不能公网暴露 |
-| 独立 `DSH_HOME` | 不发送/改写桌面会话和凭据 | 初次登录模型需要重新配置 |
+| 管理器根与 `DSH_HOME` 分离 | `DSH_WEB_HOME` 保存私有 runtime、日志与状态；DSH 数据默认在其 `dsh-home`，也可显式复用已有 `~/.dsh` | 复用旧数据需确认 profile、停止旧写入者并自行保护数据；可显式 opt-in 而不改变默认隔离 |
 | `stable` 固定 pin；新版本显式选择 | 防止 npm `latest` 回退或未经测试的 alpha 偷跑 | 维护者需要主动升级 pin，不能保证“装上就自动最新” |
 | 默认仅官方基础 web 配置 | 插件兼容是独立问题；不能把个人插件当通用组件 | 用户需自行配置模型和第三方插件 |
-| 不注册自启动 | `clone`、安装和测试不会劫持用户启动流程 | 用户需显式选 `--start` / `--autostart` |
+| 不注册自启动 | `clone`、安装和测试不会劫持用户启动流程 | 用户需显式选 `start` 或 `install --autostart`；生成包装器和自启单元会保存显式配置 |
 
 ## 生命周期约定
 
@@ -26,6 +26,8 @@
 - 升级：先确认没有自定义 profile patch 和插件、服务已停止；在独立候选目录安装并校验版本，替换 runtime，失败则恢复已知旧的 runtime 和版本元数据。仅回滚主程序，不自动迁移用户 profile。
 - 删除服务注册：仅移除标记为本项目生成的 launchd/systemd 文件；保留 profile、会话、凭据、日志与安装数据。仓库不提供无确认的“一键销毁数据”。
 - 不把多个实例的日志混在一起。监听 URL 只从本实例本次启动新增的日志中选择；不与别处进程的 token 混用。
+- **数据目录与 profile**：`DSH_WEB_DSH_HOME` 默认是 `$DSH_WEB_HOME/dsh-home`。显式指向已有家目录时，只设置数据目录不会自动选中旧 profile；已有 profile 目录时，必须用 `DSH_WEB_PROFILE` 指定存在的非 `desktop` profile，`start`/`install` 在启动前检查并在缺失时拒绝；完全全新的数据根可按官方默认创建 profile。管理器根不能等于或位于 DSH 数据目录内，反之亦然；不要并发运行多个实例写同一数据目录。
+- **持久化默认值**：`install` 生成的实例命令固定管理器根，并保存安装时的 `DSH_WEB_DSH_HOME`、`DSH_WEB_PROFILE`、`DSH_WEB_PORT` 和显式 `DSH_WEB_VERSION`，同名环境变量可按命令覆盖；`install --autostart` 将这些值写入用户级 launchd/systemd 单元。已有运行实例必须先 `stop` 才能重新安装/切换配置。
 
 ## 资源口径
 

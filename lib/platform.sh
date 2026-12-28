@@ -3,7 +3,7 @@
 dsh_platform_install() {
   local enable="$1" auto="$2"
   [ "$enable" = 1 ] || return 0
-  local root="$DSH_WEB_DIR" py="$DSH_WEB_PYTHON" d="$DSH_WEB_HOME" home="$DSH_HOME" data="$DSH_WEB_DSH_HOME"
+  local root="$DSH_WEB_DIR" py="$DSH_WEB_PYTHON" d="$DSH_WEB_HOME" home="$DSH_HOME" data="$DSH_WEB_DSH_HOME" profile="$DSH_WEB_PROFILE" port="$DSH_WEB_PORT" version="${DSH_WEB_VERSION:-}"
   if [ "$(uname -s)" = Darwin ]; then
     local agents="$HOME/Library/LaunchAgents" p="$HOME/Library/LaunchAgents/$DSH_WEB_LABEL.plist" up="$HOME/Library/LaunchAgents/$DSH_WEB_UPDATE_LABEL.plist" dest
     mkdir -p "$agents"
@@ -12,12 +12,13 @@ dsh_platform_install() {
     done
     plist_write() {
       local output="$1" label="$2" command="$3"
-      "$py" - "$output" "$label" "$root" "$d" "$home" "$py" "$command" "$data" <<'PY' || return 1
+      "$py" - "$output" "$label" "$root" "$d" "$home" "$py" "$command" "$data" "$profile" "$port" "$version" <<'PY' || return 1
 import sys,plistlib,pathlib
-out,label,root,home,dsh,py,cmd,data=sys.argv[1:]
+out,label,root,home,dsh,py,cmd,data,profile,port,version=sys.argv[1:]
 mode='auto-upgrade' if cmd=='upgrade' else 'run'
 args=[py,root+'/bin/dsh-web-cli',mode]
-env={'DSH_WEB_HOME':home,'DSH_WEB_DSH_HOME':data,'DSH_HOME':dsh,'DSH_WEB_AUTOUPDATE':'1' if cmd=='upgrade' else '0'}
+env={'DSH_WEB_HOME':home,'DSH_WEB_DSH_HOME':data,'DSH_HOME':dsh,'DSH_WEB_PROFILE':profile,'DSH_WEB_PORT':port,'DSH_WEB_AUTOUPDATE':'1' if cmd=='upgrade' else '0'}
+if version: env['DSH_WEB_VERSION']=version
 p={'Label':label,'ProgramArguments':args,'EnvironmentVariables':env,'StandardOutPath':home+'/logs/launchd-'+cmd+'.log','StandardErrorPath':home+'/logs/launchd-'+cmd+'.log'}
 if cmd=='upgrade': p['StartCalendarInterval']={'Hour':4,'Minute':17}
 if cmd=='start': p.update(RunAtLoad=True,KeepAlive={'SuccessfulExit':False},AbandonProcessGroup=True,LimitLoadToSessionType='Aqua')
@@ -36,6 +37,8 @@ PY
     local u="$HOME/.config/systemd/user/$DSH_WEB_UPDATE_LABEL.service" t="$HOME/.config/systemd/user/$DSH_WEB_UPDATE_LABEL.timer"
     mkdir -p "$units"
     if [ -f "$s" ] && ! grep -qF "$root/bin/dsh-web-cli" "$s"; then dsh_fail "Refusing to replace foreign unit $s"; return 1; fi
+    local version_env=''
+    [ -z "$version" ] || version_env="Environment=DSH_WEB_VERSION=$version"$'\n'
     cat > "$s" <<EOF
 [Unit]
 Description=dsh-web-cli official DSH loopback Web UI supervisor
@@ -47,7 +50,9 @@ RestartSec=5
 Environment=DSH_WEB_HOME=$d
 Environment=DSH_WEB_DSH_HOME=$data
 Environment=DSH_HOME=$home
-StandardOutput=append:$d/logs/supervisor.log
+Environment=DSH_WEB_PROFILE=$profile
+Environment=DSH_WEB_PORT=$port
+${version_env}StandardOutput=append:$d/logs/supervisor.log
 StandardError=append:$d/logs/supervisor.log
 [Install]
 WantedBy=default.target
@@ -63,7 +68,9 @@ ExecStart=$py $root/bin/dsh-web-cli auto-upgrade
 Environment=DSH_WEB_HOME=$d
 Environment=DSH_WEB_DSH_HOME=$data
 Environment=DSH_HOME=$home
-Environment=DSH_WEB_AUTOUPDATE=1
+Environment=DSH_WEB_PROFILE=$profile
+Environment=DSH_WEB_PORT=$port
+${version_env}Environment=DSH_WEB_AUTOUPDATE=1
 EOF
       cat > "$t" <<'EOF'
 [Unit]

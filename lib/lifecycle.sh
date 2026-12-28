@@ -86,6 +86,7 @@ dsh_service_start() {
     dsh_fail '尚未安装 DSH runtime。请先完成安装（dsh-web-cli install 或迁移接管说明）。'
     return 1
   fi
+  dsh_profile_guard || return 1
   mkdir -p "$DSH_WEB_HOME/logs" "$DSH_WEB_HOME/run" "$DSH_WEB_DSH_HOME" || return 1
   touch "$DSH_WEB_LOG"; chmod 600 "$DSH_WEB_LOG" 2>/dev/null || true
   offset=$(wc -l < "$DSH_WEB_LOG" | tr -d ' ')
@@ -125,6 +126,7 @@ dsh_service_run() {
   [ -z "$(lsof -nP -iTCP:"$DSH_WEB_PORT" -sTCP:LISTEN -t 2>/dev/null || true)" ] || { dsh_fail "端口 ${DSH_WEB_PORT} 已被占用。请更换 DSH_WEB_PORT 或停止占用进程。"; return 1; }
   dsh_require lsof curl python3 || return 1
   dsh_installed_version >/dev/null || { dsh_fail '尚未安装 DSH runtime。'; return 1; }
+  dsh_profile_guard || return 1
   mkdir -p "$DSH_WEB_HOME/logs" "$DSH_WEB_HOME/run" "$DSH_WEB_DSH_HOME" || return 1
   touch "$DSH_WEB_LOG"; chmod 600 "$DSH_WEB_LOG" 2>/dev/null || true
   offset=$(wc -l < "$DSH_WEB_LOG" | tr -d ' ')

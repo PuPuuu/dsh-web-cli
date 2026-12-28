@@ -27,3 +27,9 @@ body:
     attributes:
       label: Profile customization and known limits
       description: State if custom plugins or patches were used and whether default profile worked.
+  - type: input
+    id: home_mode
+    attributes:
+      label: DSH data home and profile
+      description: Default isolated manager layout, or explicit existing DSH_WEB_DSH_HOME with DSH_WEB_PROFILE? Do not include secrets or personal paths.
+      placeholder: isolated default / explicit existing home + profile name

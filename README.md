@@ -18,9 +18,9 @@ cd dsh-web-cli
 
 打开 `url` 输出的带 token 链接，在 DSH 的 **Models** 里登录官方账号或配置自己的 API Key。密钥和会话在 DSH 的实例目录内，不经过本项目、不会提交到 Git。默认可在浏览器访问 `http://127.0.0.1:7788/`；换端口用 `DSH_WEB_PORT`。
 
-数据位于 `~/.local/share/dsh-web-cli`，**不读取或修改 `~/.dsh`、桌面 profile 或全局 npm/mise 安装**。要直接使用短命令，可把 `~/.local/share/dsh-web-cli/bin` 加入到自己的 `PATH`，或使用原仓库路径 `./bin/dsh-web-cli`。
+默认数据位于 `~/.local/share/dsh-web-cli/dsh-home`，**默认不读取或修改 `~/.dsh`、桌面 profile 或全局 npm/mise 安装**。要直接使用短命令，可把 `~/.local/share/dsh-web-cli/bin` 加入到自己的 `PATH`，或使用原仓库路径 `./bin/dsh-web-cli`。`install` 默认会安装并启动刚创建的本实例（但不会注册自启）；安装前可用仓库内的 `./bin/dsh-web-cli doctor` 查看环境，未安装时 `start` 不会启动。
 
-**接管已有 DSH 数据（可选）**：管理器目录与 DSH 数据目录可以分开。默认仍在管理器目录下使用 `dsh-home`；需要沿用旧 `~/.dsh` 时，启动前显式设置 `DSH_WEB_DSH_HOME="$HOME/.dsh"`（仅影响使用该环境的管理进程）。管理器的 runtime、日志和回滚副本仍留在 `DSH_WEB_HOME`。接管前备份并确认旧 DSH 客户端已停止，避免两个实例同时写入同一会话。显式接管后会话和凭据仍需要自行保护；共享的是 DSH 数据，不是管理器运行副本。
+**复用已有 DSH 家目录（可选）**：管理器目录与 DSH 数据目录可以分开。默认仍在管理器目录下使用 `dsh-home`；需要沿用旧 `~/.dsh` 时，停止会写该目录的旧 DSH 实例后，显式设置 `DSH_WEB_DSH_HOME="$HOME/.dsh"`，并用 `DSH_WEB_PROFILE` 指定其中已有的 profile（默认 `web` 不会自动识别旧 profile；`desktop` 不受支持）。管理器的 runtime、日志和回滚副本仍留在 `DSH_WEB_HOME`。接管前备份并确认没有其他 DSH 实例写入同一目录；完整命令、持久化、迁移与回滚步骤见[复用已有 DSH 家目录](docs/reusing-existing-home.md)。
 
 > 支持先限定在 macOS / Linux（含 WSL2）的 user 进程；暂无原生 Windows、Docker 镜像、托管登录、共享 API Key 或模型服务。Linux 自启动依赖 systemd --user。
 
@@ -40,7 +40,7 @@ dsh-web-cli url --raw            # 仅输出链接，适合脚本读取
 dsh-web-cli logs [N]             # 最近 N 行日志（默认 40）；日志可能含 token
 dsh-web-cli version              # 已安装与目标版本
 dsh-web-cli check                # 只读查询，不升级
-dsh-web-cli profile              # 本实例独立 profile 的路径
+dsh-web-cli profile              # 当前所选 profile 的路径
 dsh-web-cli doctor               # 环境与路径检查
 ```
 
@@ -78,7 +78,7 @@ DSH_WEB_VERSION=0.4.0-alpha.1 dsh-web-cli upgrade
 - **非零开销**：Node Host 启动和插件加载仍有成本，更不适合把无关插件堆到同一个实例。
 - **不是桌面版替代品的超集**：桌面专属功能（托盘、原生窗口、应用菜单、桌面 webview、自动更新 UI、系统拖拽）不会由浏览器复制。
 - **模型另配**：安装不包含 API Key、模型额度或账户授权；无密钥的任务不能完成。计费/服务由所选模型提供方决定。
-- **隔离默认值**：默认只绑定 loopback，模型配置保存在实例目录。`DSH_WEB_HOME` 用于指定另一个管理器实例，管理器根不要指向 `~/.dsh`；若要复用旧 DSH 数据，显式设置独立的 `DSH_WEB_DSH_HOME`。不要把 token、带 token 的日志、`.env` 或会话数据库提交到 Git。
+- **隔离默认值**：默认只绑定 loopback，模型配置保存在实例数据目录。`DSH_WEB_HOME` 用于指定另一个管理器实例，管理器根不要指向 `~/.dsh`；若要复用旧 DSH 数据，显式设置独立的 `DSH_WEB_DSH_HOME`，并选择已有 `DSH_WEB_PROFILE`。不要把 token、带 token 的日志、`.env` 或会话数据库提交到 Git。
 - **需要真实浏览器**：token 登录后由浏览器维护会话；更换浏览器、清 cookie、打开无痕窗口后可能需要重新取 URL。
 - **平台限制**：Linux user systemd、桌面/SSH 权限、Node 原生依赖和网络代理可能导致安装失败，诊断输出不保证自动修复。Windows 请用 WSL2。
 - **升级边界**：regression 或上游/插件不兼容时，先看 `check`、dry-run、停服务并备份；不要直接改全局 node_modules。`remove` 默认保留数据，删数据请自己先确认并备份。

@@ -48,16 +48,37 @@ dsh_service_logs() {
   dsh_warn '日志可能含当前登录 token，请勿分享或提交。'
 }
 dsh_doctor() {
-  local failures=0
+  local failures=0 profile_dir available='' d name
   dsh_config_check || return 2
   dsh_require python3 curl lsof || failures=$((failures+1))
   if command -v node >/dev/null 2>&1 && dsh_node_valid "$(node -v | tr -d 'v\r')"; then :; else dsh_say 'Node：当前版本不在 DSH 的支持范围（需要 Node 24 ≥24.22.3 或 26 ≥26.13.1，按 0.4.0-rc.1 要求检查）。'; failures=$((failures+1)); fi
   dsh_say "管理器目录：${DSH_WEB_HOME}"
   dsh_say "DSH_HOME：${DSH_HOME}"
   dsh_say "本机地址：http://127.0.0.1:${DSH_WEB_PORT}（仅本机）"
-  dsh_say "profile：${DSH_HOME}/profiles/${DSH_WEB_PROFILE}"
+  profile_dir="$DSH_HOME/profiles/$DSH_WEB_PROFILE"
+  dsh_say "profile：${profile_dir}"
   dsh_say "安装版本：$(dsh_installed_version 2>/dev/null || printf '未安装或不完整')"
   dsh_installed_version >/dev/null 2>&1 || { dsh_say "未检测到完整 DSH 安装：${DSH_WEB_INSTALL}"; failures=$((failures+1)); }
+  if [ -f "$profile_dir/package.json" ]; then
+    dsh_say 'profile 状态：已找到'
+  else
+    dsh_say "profile 状态：未找到 ${profile_dir}/package.json"
+    if [ -d "$DSH_HOME/profiles" ]; then
+      for d in "$DSH_HOME/profiles"/*; do
+        [ -d "$d" ] || continue
+        name="${d##*/}"
+        available="${available}${available:+ }$name"
+      done
+    fi
+    if [ -n "$available" ]; then
+      dsh_say "已有 profile：${available}（用 DSH_WEB_PROFILE 指定；不支持 desktop）"
+    fi
+    dsh_say '若复用已有 DSH 家目录，请用 DSH_WEB_PROFILE 指定其中已有 profile；只设 DSH_WEB_DSH_HOME 不会自动选中它。'
+    failures=$((failures+1))
+  fi
+  if [ "$DSH_WEB_DSH_HOME" != "$DSH_WEB_HOME/dsh-home" ]; then
+    dsh_say '数据模式：显式指定了非默认数据目录；确认没有其他 DSH 实例同时写入该目录。'
+  fi
   dsh_say "发现问题：${failures}"
   if [ "$failures" -ne 0 ]; then dsh_say '建议：先根据上面的项目修复环境；不影响现有服务。'; fi
   [ "$failures" -eq 0 ]

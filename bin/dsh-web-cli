@@ -22,7 +22,7 @@ DSH Web CLI 后台服务控制
 用法：dsh-web-cli {start|stop|restart|status [--json]|url [--raw]|logs [行数]|profile|version|check|upgrade [--dry-run]|auto-upgrade [--dry-run]|doctor|help}
        dsh-web-cli {install [--no-autostart] [--autostart] [--auto-update] [--port PORT]|remove|run}
 
-日常操作（默认连接当前实例的专用数据目录）：
+日常操作（默认使用隔离数据目录；也可显式复用已有 DSH 家目录）：
   start        后台启动当前 profile（默认端口取自 DSH_WEB_PORT；通用缺省 7788）
   stop         停止本实例的服务；必须先通过进程身份校验
   restart      重启本实例。停旧服务会中断当前页面，token 会变
@@ -36,11 +36,11 @@ DSH Web CLI 后台服务控制
   check        只检查是否有更新，不安装、不重启
   upgrade [--dry-run]   升级到已审查的通道目标或显式指定版本（需符合条件）
   auto-upgrade [--dry-run]  仅供已启用的定时服务；默认关闭，不是每次启动都升级
-  doctor       检查命令依赖、Node 范围、安装与隔离目录；只读，不启动服务
+  doctor       检查命令依赖、Node 范围、目录与所选 profile；只读，不启动服务
 
 安装与维护：
   install [--no-autostart] [--port PORT]  安装官方 npm DSH；默认只启动新实例，不注册自启
-  install --autostart [--auto-update]     尝试注册用户级自启；自定义 profile/端口接管前勿用
+  install --autostart [--auto-update]     停止旧服务后注册用户级自启；数据目录、profile、端口与显式版本会写入启动单元
   remove       仅注销本实例的启动单元和入口，不删除会话、凭据与数据
   run          前台运行，仅供 launchd/systemd 托管；普通终端请用 start
   help         显示本帮助，也可加 `help start` / `help url` / `help logs` 查单个命令
@@ -48,11 +48,11 @@ DSH Web CLI 后台服务控制
 当前实例配置：
   管理器目录 ~/.local/share/dsh-web-cli（可用 DSH_WEB_HOME 覆盖）
   DSH_HOME  默认 ~/.local/share/dsh-web-cli/dsh-home；可用 DSH_WEB_DSH_HOME 显式指定独立数据目录（如 ~/.dsh）
-  profile   缺省 web；入口脚本可显式指定（本机预览包装器设为 dsh-cli-preview）
+  profile   缺省 web；可用 DSH_WEB_PROFILE 指定已有 profile（例如旧数据里的 dsh-cli；不支持 desktop）
   本机端口  缺省 http://127.0.0.1:7788（可用 DSH_WEB_PORT 覆盖；只监听 loopback）
   管理日志  ~/.local/share/dsh-web-cli/logs/dsh.log
   通道      stable（默认，跟随已审查 pin；可用 DSH_WEB_CHANNEL 或 DSH_WEB_VERSION 覆盖）
-  环境变量  DSH_WEB_HOME、DSH_WEB_PORT、DSH_WEB_PROFILE、DSH_WEB_CHANNEL、
+  环境变量  DSH_WEB_HOME、DSH_WEB_DSH_HOME、DSH_WEB_PORT、DSH_WEB_PROFILE、DSH_WEB_CHANNEL、
             DSH_WEB_VERSION、DSH_WEB_PYTHON、DSH_WEB_MISE、DSH_WEB_AUTOUPDATE
             详细说明见 README，或看 doctor / version 输出的当前值
   帮助      还可用 dsh-web-cli help start|url|logs|status|check|upgrade|install
@@ -108,7 +108,9 @@ EOF
 install — 新建独立实例
   用法：dsh-web-cli install --no-autostart
   安装到当前私有的 DSH_WEB_HOME；不覆盖桌面 ~/.dsh 或全局 dsh。显式 DSH_WEB_DSH_HOME 可选择已有 DSH 数据目录，先确保没有其他实例在写同一目录。
-  --autostart 的默认模板不保存自定义 profile/port/runtime 接管设置，接管前勿使用。
+  生成的实例命令会记住安装时的 DSH_WEB_DSH_HOME、DSH_WEB_PROFILE、DSH_WEB_PORT 与显式 DSH_WEB_VERSION；可用同名环境变量临时覆盖。
+  --autostart 会在 launchd/systemd 单元中保存同样的默认值；已安装/运行中的实例先 stop 再重新执行 install。
+  复用旧家目录通常还需 DSH_WEB_PROFILE（默认 web 不会自动选择你的旧 profile）；详见 docs/reusing-existing-home.md。
 EOF
   ;;
   *) usage ;;

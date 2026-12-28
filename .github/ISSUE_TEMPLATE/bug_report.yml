@@ -19,6 +19,18 @@ body:
       description: Paste `dsh-web-cli version` without any secrets.
     validations:
       required: true
+  - type: textarea
+    id: layout
+    attributes:
+      label: Data layout and profile (sanitized)
+      description: >-
+        State whether you use the default isolated layout or an explicit
+        DSH_WEB_DSH_HOME (for example an existing ~/.dsh), your
+        DSH_WEB_PROFILE, whether another DSH/desktop instance was stopped, and
+        the sanitized `dsh-web-cli doctor` output. Do not paste session data,
+        credentials, tokens or full logs.
+    validations:
+      required: true
   - type: input
     id: platform
     attributes:

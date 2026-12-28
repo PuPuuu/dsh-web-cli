@@ -16,6 +16,7 @@ source "$ROOT/lib/lifecycle.sh"
 source "$ROOT/lib/endpoints.sh"
 # shellcheck source=../lib/platform.sh
 dsh_config_check
+dsh_profile_guard || exit 1
 auto=0 dry=0
 for a in "$@"; do case "$a" in --auto) auto=1;; --dry-run) dry=1;; *) dsh_fail '用法：dsh-web-cli upgrade [--dry-run]。先 dry-run，再手动执行。'; exit 2;; esac; done
 iv="$(dsh_installed_version)" || { dsh_fail '尚未安装 DSH runtime，无法升级。'; exit 1; }

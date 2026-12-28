@@ -2,7 +2,6 @@
 # Install one isolated official DSH npm runtime. By default, no system registration.
 set -euo pipefail
 ROOT=$(PWD=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P); printf '%s' "$PWD")
-explicit_dsh_home="${DSH_WEB_DSH_HOME:-}"
 # shellcheck source=../lib/common.sh
 source "$ROOT/lib/common.sh"
 # shellcheck source=../lib/config.sh
@@ -15,6 +14,8 @@ source "$ROOT/lib/lifecycle.sh"
 source "$ROOT/lib/versions.sh"
 # shellcheck source=../lib/platform.sh
 source "$ROOT/lib/platform.sh"
+# shellcheck source=../lib/launcher.sh
+source "$ROOT/lib/launcher.sh"
 auto="$DSH_WEB_AUTOUPDATE" enable=0 remove=0
 while [ $# -gt 0 ]; do case "$1" in
   --remove) remove=1 ;;
@@ -35,6 +36,7 @@ if [ "$remove" = 1 ]; then
 fi
 dsh_require python3 curl lsof npm node
 target="${DSH_WEB_VERSION:-$DSH_WEB_PIN}"
+dsh_profile_guard || exit 1
 if [ -n "$(dsh_service_ready 2>/dev/null || true)" ]; then
   [ "$enable" = 0 ] && dsh_is_version "$target" && [ "$(dsh_installed_version 2>/dev/null || true)" = "$target" ] || {
     dsh_fail 'Service is running; stop before changing the installation.'; exit 1
@@ -57,16 +59,9 @@ import json,os,sys
 with open(sys.argv[1],'w') as f: json.dump({'version':sys.argv[2],'source':'https://registry.npmjs.org/@deepseek-ai/dsh'},f)
 os.chmod(sys.argv[1],0o600)
 PY
-# The launcher carries only the selected instance home, no global PATH changes or symlinks.
-python3 - "$ROOT/bin/dsh-web-cli" "$DSH_WEB_HOME/bin/dsh-web-cli" "$DSH_WEB_HOME" "$explicit_dsh_home" <<'PY'
-import pathlib,sys,shlex,os
-src,dst,home,data=sys.argv[1:]; p=pathlib.Path(dst)
-if p.is_file() and 'dsh-web-cli' not in p.read_text(errors='ignore'): raise SystemExit('Refusing to replace unrelated launcher')
-lines=['#!/bin/sh','export DSH_WEB_HOME='+shlex.quote(home)]
-if data: lines.append('export DSH_WEB_DSH_HOME='+shlex.quote(data))
-lines.append('exec '+shlex.quote(src)+' "$@"')
-p.write_text('\n'.join(lines)+'\n'); p.chmod(0o700)
-PY
+# The per-manager launcher remembers data home, profile, port and any explicit
+# installed version; no global PATH changes or symlinks are made.
+dsh_write_launcher "$DSH_WEB_VERSION" || { dsh_fail 'Could not write the instance launcher.'; exit 1; }
 if [ "$enable" = 1 ]; then
   export DSH_WEB_AUTOUPDATE="$auto"
   dsh_platform_install 1 "$auto" || { dsh_fail 'Registration failed; inspect install logs.'; exit 1; }

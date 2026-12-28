@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034
-# Configuration for one service. All service state stays under this explicit home directory.
+# Configuration for one service. The manager root is separate from the DSH data home.
+DSH_WEB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 DSH_WEB_HOME="${DSH_WEB_HOME:-$HOME/.local/share/dsh-web-cli}"
 DSH_WEB_RUNTIME="$DSH_WEB_HOME/runtime"
 # One manager can own an isolated runtime while opting into an existing DSH home.
@@ -30,6 +31,8 @@ dsh_config_check() {
   [ "$DSH_WEB_HOME" != "$HOME" ] && [ "$DSH_WEB_HOME" != "$HOME/.dsh" ] && [ "$DSH_WEB_HOME" != "$HOME/.local" ] || { dsh_fail 'Refusing to use shared home as data root.'; return 2; }
   case "$DSH_WEB_HOME/" in "$HOME/.dsh/"*) dsh_fail 'Do not share the desktop DSH profile.'; return 2;; esac
   for p in "$DSH_WEB_DSH_HOME" "$DSH_WEB_RUNTIME"; do dsh_abs "$p" || { dsh_fail 'Internal paths must be absolute.'; return 2; }; done
+  [ "$DSH_WEB_DSH_HOME" != "$HOME" ] && [ "$DSH_WEB_DSH_HOME" != "/" ] && [ "$DSH_WEB_DSH_HOME" != "$DSH_WEB_HOME" ] || { dsh_fail 'Refusing to use the home directory, root, or manager root as DSH_HOME.'; return 2; }
+  case "$DSH_WEB_DSH_HOME/" in "$DSH_WEB_RUNTIME/"*) dsh_fail 'DSH_HOME must not be inside the managed runtime.'; return 2;; esac
   dsh_port "$DSH_WEB_PORT" || { dsh_fail 'DSH_WEB_PORT must be an integer 1024..65535.'; return 2; }
   [[ "$DSH_WEB_PROFILE" =~ ^[A-Za-z][A-Za-z0-9._-]*$ ]] && [ "$DSH_WEB_PROFILE" != desktop ] || { dsh_fail 'Choose an explicit supported profile (not desktop).'; return 2; }
   dsh_label "$DSH_WEB_LABEL" && dsh_label "$DSH_WEB_UPDATE_LABEL" || { dsh_fail 'Invalid service label.'; return 2; }
