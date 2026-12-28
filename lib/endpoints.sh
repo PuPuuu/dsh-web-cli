@@ -52,7 +52,8 @@ dsh_doctor() {
   dsh_config_check || return 2
   dsh_require python3 curl lsof || failures=$((failures+1))
   if command -v node >/dev/null 2>&1 && dsh_node_valid "$(node -v | tr -d 'v\r')"; then :; else dsh_say 'Node：当前版本不在 DSH 的支持范围（需要 Node 24 ≥24.22.3 或 26 ≥26.13.1，按 0.4.0-rc.1 要求检查）。'; failures=$((failures+1)); fi
-  dsh_say "数据目录：${DSH_WEB_HOME}"
+  dsh_say "管理器目录：${DSH_WEB_HOME}"
+  dsh_say "DSH_HOME：${DSH_HOME}"
   dsh_say "本机地址：http://127.0.0.1:${DSH_WEB_PORT}（仅本机）"
   dsh_say "profile：${DSH_HOME}/profiles/${DSH_WEB_PROFILE}"
   dsh_say "安装版本：$(dsh_installed_version 2>/dev/null || printf '未安装或不完整')"

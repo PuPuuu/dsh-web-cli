@@ -29,6 +29,13 @@ assert_rc 0 'port 7788' dsh_port 7788
 assert_rc 1 'port 0 rejected' dsh_port 0
 assert_rc 2 'equal semver compares equal' dsh_version_cmp 0.3.0-rc.5 0.3.0-rc.5
 assert_rc 1 'inside ~/.dsh rejected' env DSH_WEB_HOME="$HOME/.dsh/project" "$ROOT/bin/dsh-web-cli" status
+# Explicitly opting the *DSH data home* into ~/.dsh is supported; the manager root stays isolated.
+override_out="$(env DSH_WEB_HOME="$HOME/manager-override" DSH_WEB_DSH_HOME="$HOME/.dsh" "$ROOT/bin/dsh-web-cli" profile 2>/dev/null)"
+[ "$override_out" = "$(printf '当前实例 profile：%s\n%s' web "$HOME/.dsh/profiles/web")" ] && pass 'explicit DSH_WEB_DSH_HOME is honored' || fail 'explicit DSH_WEB_DSH_HOME is honored'
+default_out="$(env DSH_WEB_HOME="$HOME/manager-default" DSH_HOME="$HOME/.dsh" "$ROOT/bin/dsh-web-cli" profile 2>/dev/null)"
+[ "$default_out" = "$(printf '当前实例 profile：%s\n%s' web "$HOME/manager-default/dsh-home/profiles/web")" ] && pass 'default DSH home stays under manager root' || fail 'default DSH home stays under manager root'
+assert_rc 1 'relative DSH_WEB_DSH_HOME rejected' env DSH_WEB_HOME="$HOME/manager-relative" DSH_WEB_DSH_HOME='relative/dsh' "$ROOT/bin/dsh-web-cli" status
+[ ! -e "$HOME/.dsh" ] && pass 'offline profile tests create no real data home' || fail 'offline profile tests create no real data home'
 assert_rc 0 'help works' "$ROOT/bin/dsh-web-cli" help
 [ ! -e "$DSH_WEB_HOME" ] && pass 'help writes no files' || fail 'help writes no files'
 assert_rc 1 'uninstalled status is stopped' "$ROOT/bin/dsh-web-cli" status

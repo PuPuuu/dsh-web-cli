@@ -2,6 +2,7 @@
 # Install one isolated official DSH npm runtime. By default, no system registration.
 set -euo pipefail
 ROOT=$(PWD=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P); printf '%s' "$PWD")
+explicit_dsh_home="${DSH_WEB_DSH_HOME:-}"
 # shellcheck source=../lib/common.sh
 source "$ROOT/lib/common.sh"
 # shellcheck source=../lib/config.sh
@@ -57,11 +58,14 @@ with open(sys.argv[1],'w') as f: json.dump({'version':sys.argv[2],'source':'http
 os.chmod(sys.argv[1],0o600)
 PY
 # The launcher carries only the selected instance home, no global PATH changes or symlinks.
-python3 - "$ROOT/bin/dsh-web-cli" "$DSH_WEB_HOME/bin/dsh-web-cli" "$DSH_WEB_HOME" <<'PY'
+python3 - "$ROOT/bin/dsh-web-cli" "$DSH_WEB_HOME/bin/dsh-web-cli" "$DSH_WEB_HOME" "$explicit_dsh_home" <<'PY'
 import pathlib,sys,shlex,os
-src,dst,home=sys.argv[1:]; p=pathlib.Path(dst)
+src,dst,home,data=sys.argv[1:]; p=pathlib.Path(dst)
 if p.is_file() and 'dsh-web-cli' not in p.read_text(errors='ignore'): raise SystemExit('Refusing to replace unrelated launcher')
-p.write_text('#!/bin/sh\nexport DSH_WEB_HOME='+shlex.quote(home)+'\nexec '+shlex.quote(src)+' "$@"\n'); p.chmod(0o700)
+lines=['#!/bin/sh','export DSH_WEB_HOME='+shlex.quote(home)]
+if data: lines.append('export DSH_WEB_DSH_HOME='+shlex.quote(data))
+lines.append('exec '+shlex.quote(src)+' "$@"')
+p.write_text('\n'.join(lines)+'\n'); p.chmod(0o700)
 PY
 if [ "$enable" = 1 ]; then
   export DSH_WEB_AUTOUPDATE="$auto"

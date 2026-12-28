@@ -3,7 +3,9 @@
 # Configuration for one service. All service state stays under this explicit home directory.
 DSH_WEB_HOME="${DSH_WEB_HOME:-$HOME/.local/share/dsh-web-cli}"
 DSH_WEB_RUNTIME="$DSH_WEB_HOME/runtime"
-DSH_WEB_DSH_HOME="$DSH_WEB_HOME/dsh-home"
+# One manager can own an isolated runtime while opting into an existing DSH home.
+# The default remains isolated; do not infer a shared home from DSH_HOME.
+DSH_WEB_DSH_HOME="${DSH_WEB_DSH_HOME:-$DSH_WEB_HOME/dsh-home}"
 DSH_WEB_INSTALL="$DSH_WEB_RUNTIME/node_modules/.bin/dsh"
 DSH_WEB_ENTRY="$DSH_WEB_RUNTIME/node_modules/@deepseek-ai/dsh/lib/bin.js"
 DSH_WEB_META="$DSH_WEB_HOME/install.json"

@@ -15,7 +15,7 @@ cd dsh-web-cli
 
 Open the token-bearing URL printed by `url`. Log in to a provider or add your own API key in the upstream **Models** page. There is no bundled API key, hosted model service, or shared account. Default listening address: `http://127.0.0.1:7788/`; override the local port with `DSH_WEB_PORT`.
 
-The private data root defaults to `~/.local/share/dsh-web-cli`. It is separate from `~/.dsh` (the desktop CLI's data), system/global DSH packages, and other instances. Set `DSH_WEB_HOME` to choose a different isolated root. The project does not install a global npm package, overwrite your existing shell PATH, or copy a desktop profile.
+The private manager root defaults to `~/.local/share/dsh-web-cli`, with DSH data under `$DSH_WEB_HOME/dsh-home`. It is separate from `~/.dsh` (the desktop CLI's data), system/global DSH packages, and other instances. Set `DSH_WEB_HOME` to choose a different isolated manager root. To opt into an existing DSH home such as `~/.dsh`, set `DSH_WEB_DSH_HOME="$HOME/.dsh"` explicitly; the runtime, logs and rollback copies remain in the manager root. Stop any existing DSH writer to that home before starting. The project does not install a global npm package, overwrite your existing shell PATH, or copy a desktop profile.
 
 ## Usage
 

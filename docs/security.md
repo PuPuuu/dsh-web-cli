@@ -2,7 +2,7 @@
 
 ## 安装与数据边界
 
-- 默认数据根 `~/.local/share/dsh-web-cli`，不要指向 `~/.dsh`。会话、个人设置、DSH profile、模型凭据只由 DSH 自身在这一隔离根下管理。
+- 默认的管理器根为 `~/.local/share/dsh-web-cli`，其中 DSH 数据默认在 `$DSH_WEB_HOME/dsh-home`。不要将管理器根 `DSH_WEB_HOME` 指向 `~/.dsh`；如需显式复用旧 DSH 数据目录，可单独设置 `DSH_WEB_DSH_HOME`，并先停止会写该目录的其他实例。会话、个人设置、profile 与模型凭据由 DSH 自身在该数据目录管理，接管后应像桌面数据一样保护。
 - 安装脚本不把 `~/.dsh/settings.yaml`、`.credentials.yaml`、历史会话或个人插件带到其他人的电脑。
 - 安装器只用本地 npm prefix 和官方 `@deepseek-ai/dsh` 包；不执行用户提供的任意脚本。npm 包仍包含上游代码，安装后运行它等于信任上游；请固定版本、复核发布来源再升级。
 - 安装默认不注册系统服务。显式 `--no-autostart` 禁止写入 LaunchAgents/systemd units；同一名称但非本项目提供的服务文件不会被覆盖。

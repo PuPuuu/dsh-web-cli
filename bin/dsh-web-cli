@@ -46,8 +46,8 @@ DSH Web CLI 后台服务控制
   help         显示本帮助，也可加 `help start` / `help url` / `help logs` 查单个命令
 
 当前实例配置：
-  数据目录  ~/.local/share/dsh-web-cli（可用 DSH_WEB_HOME 覆盖）
-  DSH_HOME  ~/.local/share/dsh-web-cli/dsh-home（不读写桌面 ~/.dsh；每个实例独立）
+  管理器目录 ~/.local/share/dsh-web-cli（可用 DSH_WEB_HOME 覆盖）
+  DSH_HOME  默认 ~/.local/share/dsh-web-cli/dsh-home；可用 DSH_WEB_DSH_HOME 显式指定独立数据目录（如 ~/.dsh）
   profile   缺省 web；入口脚本可显式指定（本机预览包装器设为 dsh-cli-preview）
   本机端口  缺省 http://127.0.0.1:7788（可用 DSH_WEB_PORT 覆盖；只监听 loopback）
   管理日志  ~/.local/share/dsh-web-cli/logs/dsh.log
@@ -107,7 +107,7 @@ EOF
   install) cat <<'EOF'
 install — 新建独立实例
   用法：dsh-web-cli install --no-autostart
-  安装到当前私有的 DSH_WEB_HOME；不覆盖桌面 ~/.dsh 或全局 dsh。
+  安装到当前私有的 DSH_WEB_HOME；不覆盖桌面 ~/.dsh 或全局 dsh。显式 DSH_WEB_DSH_HOME 可选择已有 DSH 数据目录，先确保没有其他实例在写同一目录。
   --autostart 的默认模板不保存自定义 profile/port/runtime 接管设置，接管前勿使用。
 EOF
   ;;
