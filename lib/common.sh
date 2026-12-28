@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # Validation and comparison helpers shared by CLI, installer and offline tests.
 dsh_say() { printf '%s\n' "$*"; }
-dsh_warn() { printf 'dsh-web-cli: WARNING: %s\n' "$*" >&2; }
-dsh_fail() { printf 'dsh-web-cli: ERROR: %s\n' "$*" >&2; return 1; }
+dsh_warn() { printf 'dsh-web-cli：提示：%s\n' "$*" >&2; }
+dsh_fail() { printf 'dsh-web-cli：错误：%s\n' "$*" >&2; return 1; }
 dsh_require() {
   local x
-  for x in "$@"; do command -v "$x" >/dev/null 2>&1 || { dsh_fail "Missing prerequisite: $x"; return 1; }; done
+  for x in "$@"; do command -v "$x" >/dev/null 2>&1 || { dsh_fail "缺少必需的命令：$x。请先安装并确认它在 PATH 中。"; return 1; }; done
 }
 dsh_is_int() { case "${1:-}" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
 dsh_port() { dsh_is_int "$1" && [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]; }

@@ -17,18 +17,18 @@ source "$ROOT/lib/endpoints.sh"
 # shellcheck source=../lib/platform.sh
 dsh_config_check
 auto=0 dry=0
-for a in "$@"; do case "$a" in --auto) auto=1;; --dry-run) dry=1;; *) dsh_fail 'upgrade [--auto] [--dry-run]'; exit 2;; esac; done
-iv="$(dsh_installed_version)" || { dsh_fail 'Install first.'; exit 1; }
-target="$(dsh_version_target)" || { dsh_fail 'Cannot resolve target version.'; exit 1; }
-dsh_is_version "$target" || { dsh_fail 'Invalid target version.'; exit 1; }
-dsh_say "Installed: $iv"; dsh_say "Target: $target"
+for a in "$@"; do case "$a" in --auto) auto=1;; --dry-run) dry=1;; *) dsh_fail '用法：dsh-web-cli upgrade [--dry-run]。先 dry-run，再手动执行。'; exit 2;; esac; done
+iv="$(dsh_installed_version)" || { dsh_fail '尚未安装 DSH runtime，无法升级。'; exit 1; }
+target="$(dsh_version_target)" || { dsh_fail '无法读取目标版本。请检查网络/Dsh registry 或显式设置 DSH_WEB_VERSION。'; exit 1; }
+dsh_is_version "$target" || { dsh_fail '目标版本不是有效的语义版本号。'; exit 1; }
+dsh_say "已安装：${iv}"; dsh_say "目标版本：${target}"
 c=0; dsh_version_cmp "$target" "$iv" || c=$?
-if [ "$c" -eq 1 ] || [ "$c" -eq 2 ]; then dsh_say 'Already current; no downgrade.'; exit 0; fi
+if [ "$c" -eq 1 ] || [ "$c" -eq 2 ]; then dsh_say '当前已是目标版本或更新，不自动降级；未作改动。'; exit 0; fi
 if [ "$c" -ne 0 ]; then dsh_fail 'Could not compare installed and target versions.'; exit 1; fi
-if [ "$dry" = 1 ]; then dsh_say 'Dry run: no changes.'; exit 0; fi
-if [ "$auto" = 1 ]; then [ "$DSH_WEB_AUTOUPDATE" = 1 ] || { dsh_fail 'Automatic updates not opted in.'; exit 1; }; fi
-[ -z "$(dsh_service_ready 2>/dev/null || true)" ] || { dsh_fail 'Stop service before upgrade.'; exit 1; }
-dsh_safe_generation || { dsh_fail 'Custom profile/plugins found: verify and upgrade separately, not automatically.'; exit 1; }
+if [ "$dry" = 1 ]; then dsh_say '预览完成：将升级到上面的目标版本；未下载、未改文件、未重启。'; exit 0; fi
+if [ "$auto" = 1 ]; then [ "$DSH_WEB_AUTOUPDATE" = 1 ] || { dsh_fail '未启用自动升级。请显式设定 DSH_WEB_AUTOUPDATE=1 并按安装文档审核自启，或手动 upgrade。'; exit 1; }; fi
+[ -z "$(dsh_service_ready 2>/dev/null || true)" ] || { dsh_fail '请先停本实例（dsh-web-cli stop），再升级；升级尚未开始。'; exit 1; }
+dsh_safe_generation || { dsh_fail '检测到自定义 profile 或插件；为保护配置未自动升级。请先人工核对兼容性并另做备份。'; exit 1; }
 dsh_require npm node python3 curl lsof
 dsh_node_valid "$(node -v | tr -d 'vr')" || { dsh_fail 'Installed Node is unsupported.'; exit 1; }
 stage="$DSH_WEB_HOME/runtime.candidate.$$"

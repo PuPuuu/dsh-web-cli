@@ -33,13 +33,16 @@ cd dsh-web-cli
 ```bash
 dsh-web-cli start | stop | restart
 dsh-web-cli status [--json]
-dsh-web-cli url                  # 当前存活进程的登录链接
-dsh-web-cli logs [LINES]         # 可能包含访问 token，不要分享
+dsh-web-cli url                  # 登录链接和首次使用提示；token 每次启动变化
+dsh-web-cli url --raw            # 仅输出链接，适合脚本读取
+dsh-web-cli logs [N]             # 最近 N 行日志（默认 40）；日志可能含 token
 dsh-web-cli version              # 已安装与目标版本
 dsh-web-cli check                # 只读查询，不升级
 dsh-web-cli profile              # 本实例独立 profile 的路径
 dsh-web-cli doctor               # 环境与路径检查
 ```
+
+**面向人和面向脚本分开**：`status`、`version`、`check`、`url`、`start`、`stop`、`doctor` 用中文说明下一步。脚本可继续使用 `status --json`（字段仍是 `running`、`pid`、`port`、`installed_version`、`running_version`）；`URL="$(dsh-web-cli url --raw)"` 只打印本次登录链接。单一命令细节可用 `dsh-web-cli help url`、`help start`、`help logs` 等查看。提示不是承诺：例如 `check` 不会升级，自动升级默认关闭，自定义 profile 的手工升级可能被保护性拒绝。
 
 进程状态和停止由本项目记录的运行身份核验：检查 PID 的启动信息、运行入口和监听端口，避免把别处的 `dsh` 误当成自己的进程。**带 token 的 URL 每次启动都会变；旧浏览器 cookie 是否仍有效要看上游认证。** URL 等同于访问权，别贴进群聊或 issue，日志也要脱敏。
 

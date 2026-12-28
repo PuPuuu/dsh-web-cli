@@ -29,6 +29,8 @@ dsh-web-cli upgrade [--dry-run] | auto-upgrade [--dry-run]
 dsh-web-cli remove
 ```
 
+The interactive `start`, `stop`, `status`, `version`, `check`, `url`, `logs`, and `doctor` output is now Chinese, with next-step hints and per-command help (`dsh-web-cli help url`, `help start`, etc.). JSON output remains stable for automation: `dsh-web-cli status --json` retains the existing fields. Use `dsh-web-cli url --raw` to get only the login URL (e.g. `URL="$(dsh-web-cli url --raw)"`); plain `url` adds login and token-rotation guidance. Scripts that previously parsed human output should switch to `--raw` or `--json`.
+
 The token changes on each launch. Treat both the URL and logs as credentials; never paste either into a public issue. A browser cookie may survive restarts, but that is upstream authentication behavior and not a guarantee in another browser or after clearing cookies.
 
 **Install does not start or register the service.** Run `./bin/dsh-web-cli start` after installation. `install --autostart` registers the per-user launchd/systemd unit instead; `install --autostart --auto-update` adds the daily roll-forward check for an enabled stable installation. `remove` unregisters only this project's services; it keeps sessions and credentials. The default channel `stable` pins a verified official release (`0.3.0-rc.5`), not npm's moving `latest` tag (currently an older release). Use `DSH_WEB_VERSION` to inspect/install a newer compatible version; inspect the target with `--dry-run`. Automatic checks never silently chase an unreviewed tag.

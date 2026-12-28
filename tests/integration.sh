@@ -46,9 +46,9 @@ python3 - "$ROOTDATA/run/process.json" "$TESTHOME/.test-group" <<'PY5'
 import json,sys
 p=json.load(open(sys.argv[1])); open(sys.argv[2],"w").write(str(p["pid"]))
 PY5
-grep -q 'Started (pid' "$TESTHOME/start.log"
+grep -q '已就绪：pid' "$TESTHOME/start.log"
 grep -q 'token=' "$TESTHOME/start.log"
-URL=$("$ROOT/bin/dsh-web-cli" url)
+URL=$("$ROOT/bin/dsh-web-cli" url --raw)
 TOKEN=${URL#*token=}
 # A fresh browser trade a token for a cookie through a redirect. Check the exchange and then
 # access the authenticated home with that cookie; do not print either credential.
@@ -74,6 +74,6 @@ import json,sys
 d=json.load(open(sys.argv[1])); assert d['running'] and d['port']==int(sys.argv[2]) and d['running_version']==sys.argv[3]
 PY
 "$ROOT/bin/dsh-web-cli" stop > "$TESTHOME/stop.log"
-grep -q 'Stopped.' "$TESTHOME/stop.log"
+grep -q '已停止。' "$TESTHOME/stop.log"
 [ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/" || true)" = 000 ]
 printf 'PASS isolated smoke: start, authenticated page, status JSON, stop\n'

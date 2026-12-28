@@ -76,7 +76,7 @@ EOF
       systemctl --user daemon-reload && systemctl --user enable --now "$DSH_WEB_UPDATE_LABEL.timer" || return 1
     fi
     dsh_say 'Registered systemd --user units.'
-  else dsh_fail 'No user service manager available; keep manual service or use WSL2/systemd.'; return 1; fi
+  else dsh_fail '未找到可用的用户级 systemd。请用 --no-autostart 手动启动；Linux 使用 WSL2 或启用 systemd。'; return 1; fi
 }
 dsh_platform_remove() {
   local p

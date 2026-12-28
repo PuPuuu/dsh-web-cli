@@ -11,6 +11,7 @@ export DSH_WEB_PYTHON="$_python"
 source "$ROOT/lib/common.sh"
 source "$ROOT/lib/config.sh"
 source "$ROOT/lib/endpoints.sh"
+source "$ROOT/lib/lifecycle.sh"
 fails=0; count=0
 pass() { count=$((count+1)); printf 'ok %s %s\n' "$count" "$1"; }
 fail() { fails=$((fails+1)); printf 'FAIL %s\n' "$1" >&2; }
@@ -32,9 +33,12 @@ assert_rc 0 'help works' "$ROOT/bin/dsh-web-cli" help
 [ ! -e "$DSH_WEB_HOME" ] && pass 'help writes no files' || fail 'help writes no files'
 assert_rc 1 'uninstalled status is stopped' "$ROOT/bin/dsh-web-cli" status
 assert_rc 1 'uninstalled stop does nothing' "$ROOT/bin/dsh-web-cli" stop
+# Stopped-port stop must not report an error just because there is nothing to stop.
+stop_out="$(env DSH_WEB_HOME="$HOME/new-uninstalled" DSH_WEB_PORT=65533 "$ROOT/bin/dsh-web-cli" stop 2>&1)"; stop_rc=$?
+[ "$stop_rc" -eq 0 ] && case "$stop_out" in *'未运行：端口 65533 没有监听，无需停止。'*) pass 'stopped stop is friendly and returns success';; *) fail 'stopped stop is friendly and returns success';; esac || fail 'stopped stop is friendly and returns success'
 assert_rc 1 'uninstalled start refuses' "$ROOT/bin/dsh-web-cli" start
 [ ! -e "$DSH_WEB_HOME" ] && pass 'failed start creates no service files' || fail 'failed start creates no service files'
-[ "$(DSH_WEB_HOME="$HOME/new" "$ROOT/bin/dsh-web-cli" version 2>/dev/null | head -1)" = 'Installed DSH: none' ] && pass 'clean version report' || fail 'clean version report'
+[ "$(DSH_WEB_HOME="$HOME/new" "$ROOT/bin/dsh-web-cli" version 2>/dev/null | head -1)" = 'dsh 版本信息' ] && pass 'clean version report' || fail 'clean version report'
 [ ! -e "$HOME/new" ] && pass 'version creates no files' || fail 'version creates no files'
 assert_mock_equal() {
   local installed="$1" target="$2" label="$3" got
@@ -43,12 +47,18 @@ assert_mock_equal() {
     dsh_version_target() { printf '%s\n' "$DSH_WEB_VERSION"; }
     DSH_WEB_VERSION="$target" dsh_update_check)" || { fail "$label (command failed)"; return; }
   case "$label" in
-    same) if [ "$(printf '%s\n' "$got" | tail -1)" = 'Up to date.' ]; then pass 'check same version exits cleanly'; else fail 'check same version exits cleanly'; fi;;
-    available) if [ "$(printf '%s\n' "$got" | tail -1)" = 'Update available.' ]; then pass 'check newer target reports update'; else fail 'check newer target reports update'; fi;;
-    older) if [ "$(printf '%s\n' "$got" | tail -1)" = 'No downgrade: installed is newer than target.' ]; then pass 'check older target does not downgrade'; else fail 'check older target does not downgrade'; fi;;
+    same) if [ "$(printf '%s\n' "$got" | tail -1)" = '已是最新。' ]; then pass 'check same version exits cleanly'; else fail 'check same version exits cleanly'; fi;;
+    available) if [ "$(printf '%s\n' "$got" | tail -1)" = '有可用更新：0.3.0-rc.5 → 0.4.0-alpha.1（仅检查；用 dsh-web-cli upgrade --dry-run 查看，再手动 upgrade）。' ]; then pass 'check newer target reports update'; else fail 'check newer target reports update'; fi;;
+    older) if [ "$(printf '%s\n' "$got" | tail -1)" = '已安装版本高于目标版本，不自动降级。' ]; then pass 'check older target does not downgrade'; else fail 'check older target does not downgrade'; fi;;
   esac
 }
 assert_mock_equal 0.3.0-rc.5 0.3.0-rc.5 same
 assert_mock_equal 0.3.0-rc.5 0.4.0-alpha.1 available
 assert_mock_equal 0.3.0-rc.5 0.3.0-rc.4 older
+help_out="$("$ROOT/bin/dsh-web-cli" help)"
+case "$help_out" in *'首次使用：运行 dsh-web-cli url'*'token 每次启动都变化'*) case "$help_out" in *'help start'*) pass 'help explains first login and extra hints';; *) fail 'help explains first login and extra hints';; esac;; *) fail 'help explains first login and extra hints';; esac
+case "$help_out" in *'已审查 pin'*) pass 'help describes channel semantics';; *) fail 'help describes channel semantics';; esac
+start_out="$(dsh_web_address_hint 'http://127.0.0.1:7788/?token=test')"
+case "$start_out" in *'每个进程随机'*'url --raw'*) pass 'login link warns about lifecycle and scripting';; *) fail 'login link warns about lifecycle and scripting';; esac
+case "$("$ROOT/bin/dsh-web-cli" help url 2>/dev/null)" in *'用法：dsh-web-cli url'*) pass 'per-command help available';; *) fail 'per-command help available';; esac
 exit "$fails"

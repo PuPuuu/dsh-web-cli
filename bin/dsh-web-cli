@@ -17,30 +17,103 @@ source "$ROOT/lib/platform.sh"
 # shellcheck source=../lib/endpoints.sh
 source "$ROOT/lib/endpoints.sh"
 usage() { cat <<'EOF'
-dsh-web-cli — official DeepSeek Harness browser UI in a lightweight background service
+DSH Web CLI 后台服务控制
 
-  install [--no-autostart] [--autostart] [--auto-update] [--port PORT]
-      Install official npm DSH and a *separate* web profile. Default: no system autostart.
-      On Linux systemd --user; macOS login LaunchAgent. Uses a dedicated loopback port.
-  start | stop | restart | url | status [--json] | logs [LINES] | profile
-  run                         Foreground supervisor process for launchd/systemd
-  version                     Installed, ready and target DSH versions
-  check                       Compare installed with target; no changes
-  upgrade [--dry-run]         Upgrade to reviewed stable pin; opt-in channel via env
-  auto-upgrade [--dry-run]    For launchd/systemd: no-op unless enabled and newer
-  doctor                      Prerequisites, instance separation and registration
-  remove                      Remove this instance's service files; keep data
-  help
+用法：dsh-web-cli {start|stop|restart|status [--json]|url [--raw]|logs [行数]|profile|version|check|upgrade [--dry-run]|auto-upgrade [--dry-run]|doctor|help}
+       dsh-web-cli {install [--no-autostart] [--autostart] [--auto-update] [--port PORT]|remove|run}
 
-Instance: DSH_WEB_HOME default ~/.local/share/dsh-web-cli. No reads or writes of desktop ~/.dsh.
-URL: http://127.0.0.1:7788 — login token printed by `url`; open in browser to set up Models.
-No model API key, shared login, plugin or model server is included. CI does not start instances.
-Default install: official @deepseek-ai/dsh 0.3.0-rc.5, Node ^24.22.3 || >=26.13.1.
-Supported hosts: Linux/macOS, Bash, Python >=3.9, curl, lsof, npm, Node. WSL2 on Windows.
-Environment: DSH_WEB_HOME, DSH_WEB_PORT, DSH_WEB_PROFILE, DSH_WEB_CHANNEL,
-DSH_WEB_VERSION, DSH_WEB_AUTOUPDATE=1 (opt-in stable daily check).
+日常操作（默认连接当前实例的专用数据目录）：
+  start        后台启动当前 profile（默认端口取自 DSH_WEB_PORT；通用缺省 7788）
+  stop         停止本实例的服务；必须先通过进程身份校验
+  restart      重启本实例。停旧服务会中断当前页面，token 会变
+  status       查看运行状态、PID、端口、运行时长、内存、子进程、运行版本
+  status --json   供脚本读取，字段：running、pid、port、installed_version、running_version
+  url          打印带 token 的登录地址和首次使用提示
+  url --raw    仅打印登录地址，适合脚本，例如 URL="$(dsh-web-cli url --raw)"
+  logs [n]     显示最近 n 行日志（缺省 40）。日志可能含 token，请勿分享
+  profile      打印本实例的 profile 目录
+  version      已安装版本、运行版本、通道目标及可用更新；与旧 dsh-cli 对照
+  check        只检查是否有更新，不安装、不重启
+  upgrade [--dry-run]   升级到已审查的通道目标或显式指定版本（需符合条件）
+  auto-upgrade [--dry-run]  仅供已启用的定时服务；默认关闭，不是每次启动都升级
+  doctor       检查命令依赖、Node 范围、安装与隔离目录；只读，不启动服务
+
+安装与维护：
+  install [--no-autostart] [--port PORT]  安装官方 npm DSH；默认只启动新实例，不注册自启
+  install --autostart [--auto-update]     尝试注册用户级自启；自定义 profile/端口接管前勿用
+  remove       仅注销本实例的启动单元和入口，不删除会话、凭据与数据
+  run          前台运行，仅供 launchd/systemd 托管；普通终端请用 start
+  help         显示本帮助，也可加 `help start` / `help url` / `help logs` 查单个命令
+
+当前实例配置：
+  数据目录  ~/.local/share/dsh-web-cli（可用 DSH_WEB_HOME 覆盖）
+  DSH_HOME  ~/.local/share/dsh-web-cli/dsh-home（不读写桌面 ~/.dsh；每个实例独立）
+  profile   缺省 web；入口脚本可显式指定（本机预览包装器设为 dsh-cli-preview）
+  本机端口  缺省 http://127.0.0.1:7788（可用 DSH_WEB_PORT 覆盖；只监听 loopback）
+  管理日志  ~/.local/share/dsh-web-cli/logs/dsh.log
+  通道      stable（默认，跟随已审查 pin；可用 DSH_WEB_CHANNEL 或 DSH_WEB_VERSION 覆盖）
+  环境变量  DSH_WEB_HOME、DSH_WEB_PORT、DSH_WEB_PROFILE、DSH_WEB_CHANNEL、
+            DSH_WEB_VERSION、DSH_WEB_PYTHON、DSH_WEB_MISE、DSH_WEB_AUTOUPDATE
+            详细说明见 README，或看 doctor / version 输出的当前值
+  帮助      还可用 dsh-web-cli help start|url|logs|status|check|upgrade|install
+
+首次使用：运行 dsh-web-cli url；打开带 token 的链接，在 DSH Models 页面配置登录/API Key。
+token 每次启动都变化，浏览器 cookie 可复用；不要把 URL、日志或 cookies 分享给他人。
+本项目不含模型账号、API keys、托管服务或桌面 Electron 界面；浏览器仍运行 Node Host。
+支持 macOS 和带 user systemd 的 Linux/WSL2；普通自启动及自定义插件接管需单独验收。
 EOF
 }
+help_topic() { case "${1:-}" in
+  start) cat <<'EOF'
+start — 后台启动当前实例
+  用法：dsh-web-cli start
+  检查和 DSH_WEB_PORT 冲突，启动指定 profile，等待登录地址写出后显示 URL。
+  已运行时只提示当前实例并显示已有登录地址，不会再启第二份。
+  若提示端口被占用：没有停止其他进程；改 DSH_WEB_PORT 或先确认占用者。
+EOF
+  ;;
+  url) cat <<'EOF'
+url — 获取当前存活实例的登录链接
+  用法：dsh-web-cli url（附说明）    dsh-web-cli url --raw（仅链接）
+  链接等同于当前账户访问权。token 每次启动变化；不要贴到聊天或 issue。
+  清理 cookie 或换浏览器后，重新运行 url；无实例时先 status，再 start。
+EOF
+  ;;
+  logs) cat <<'EOF'
+logs — 显示当前实例日志
+  用法：dsh-web-cli logs [行数]（默认 40；行数需为正整数）
+  原始日志可能含登录 token、模型响应、插件错误；请先脱敏再分享。
+EOF
+  ;;
+  status) cat <<'EOF'
+status — 查看服务状态
+  用法：dsh-web-cli status（便于阅读）    dsh-web-cli status --json（机器可读）
+  未运行时返回非零；JSON 包含 running、pid、port、installed_version、running_version。
+EOF
+  ;;
+  check) cat <<'EOF'
+check — 只读检查更新
+  用法：dsh-web-cli check
+  显示本地版本、所选通道目标、是否有更新；不会 install、upgrade 或 restart。
+EOF
+  ;;
+  upgrade) cat <<'EOF'
+upgrade — 手动升级当前私有 runtime
+  用法：dsh-web-cli upgrade --dry-run    然后 dsh-web-cli upgrade
+  需停服务，仅适用于已支持的目标版本并保留回退；不会自动迁移桌面或自定义插件。
+  自定义 profile 会被保护性拒绝：先人工验证兼容性，不要直接改 node_modules。
+EOF
+  ;;
+  install) cat <<'EOF'
+install — 新建独立实例
+  用法：dsh-web-cli install --no-autostart
+  安装到当前私有的 DSH_WEB_HOME；不覆盖桌面 ~/.dsh 或全局 dsh。
+  --autostart 的默认模板不保存自定义 profile/port/runtime 接管设置，接管前勿使用。
+EOF
+  ;;
+  *) usage ;;
+esac; }
+if [ "${1:-help}" = help ] && [ $# -gt 1 ]; then help_topic "$2"; exit 0; fi
 case "${1:-help}" in
   -h|--help|help) usage; exit 0 ;;
   *) dsh_config_check;;
@@ -50,10 +123,10 @@ case "$1" in
   upgrade) shift; exec "$ROOT/scripts/update.sh" "$@";;
   auto-upgrade) shift; exec "$ROOT/scripts/update.sh" --auto "$@";;
   remove) shift; exec "$ROOT/scripts/install.sh" --remove "$@";;
-  profile) printf '%s\n' "$DSH_HOME/profiles/$DSH_WEB_PROFILE";;
+  profile) dsh_say "当前实例 profile：$DSH_WEB_PROFILE"; printf '%s\n' "$DSH_HOME/profiles/$DSH_WEB_PROFILE";;
   version) dsh_version_report;;
   check) dsh_update_check;;
-  url) dsh_service_url;;
+  url) shift; if [ "${1:-}" = --raw ]; then dsh_service_url; elif [ -z "${1:-}" ]; then dsh_service_url_human; else dsh_fail '用法：dsh-web-cli url [--raw]'; exit 2; fi;;
   logs) shift; dsh_service_logs "${1:-40}";;
   status) shift; dsh_service_status "${1:-}";;
   doctor) dsh_doctor;;
@@ -61,5 +134,5 @@ case "$1" in
   run) dsh_service_run;;
   stop) dsh_service_stop;;
   restart) dsh_service_stop && dsh_service_start;;
-  *) dsh_fail "Unknown command: $1"; usage >&2; exit 2;;
+  *) dsh_fail "未知命令：${1}。运行 dsh-web-cli help 查看可用命令。"; usage >&2; exit 2;;
 esac
