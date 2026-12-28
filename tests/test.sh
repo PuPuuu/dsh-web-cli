@@ -32,7 +32,6 @@ assert_rc 1 'inside ~/.dsh rejected' env DSH_WEB_HOME="$HOME/.dsh/project" "$ROO
 assert_rc 0 'help works' "$ROOT/bin/dsh-web-cli" help
 [ ! -e "$DSH_WEB_HOME" ] && pass 'help writes no files' || fail 'help writes no files'
 assert_rc 1 'uninstalled status is stopped' "$ROOT/bin/dsh-web-cli" status
-assert_rc 1 'uninstalled stop does nothing' "$ROOT/bin/dsh-web-cli" stop
 # Stopped-port stop must not report an error just because there is nothing to stop.
 stop_out="$(env DSH_WEB_HOME="$HOME/new-uninstalled" DSH_WEB_PORT=65533 "$ROOT/bin/dsh-web-cli" stop 2>&1)"; stop_rc=$?
 [ "$stop_rc" -eq 0 ] && case "$stop_out" in *'未运行：端口 65533 没有监听，无需停止。'*) pass 'stopped stop is friendly and returns success';; *) fail 'stopped stop is friendly and returns success';; esac || fail 'stopped stop is friendly and returns success'
