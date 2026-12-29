@@ -12,7 +12,7 @@ body:
   - type: input
     id: env
     attributes:
-      label: OS architecture, Node and wrapper commit
+      label: OS, CPU, native or translated, Node, npm, Go or Bash entry point and commit
     validations:
       required: true
   - type: textarea
@@ -31,5 +31,5 @@ body:
     id: home_mode
     attributes:
       label: DSH data home and profile
-      description: Default isolated manager layout, or explicit existing DSH_WEB_DSH_HOME with DSH_WEB_PROFILE? Do not include secrets or personal paths.
-      placeholder: isolated default / explicit existing home + profile name
+      description: Go preview requires a new data home and web profile. Existing homes are legacy only. Do not include secrets or personal paths.
+      placeholder: Go isolated default / Go separate empty home / legacy custom profile

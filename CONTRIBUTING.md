@@ -1,30 +1,67 @@
-# Contributing
+# 参与开发
 
-欢迎提交可复现的 issue 或小范围 PR。这个仓库只维护轻量的 DSH CLI 包装与运维；不在此实现另一个上游 UI、模型服务或个人插件收藏。
+2026-12-29 · Go 手动预览版与旧 Bash 版 · [协作约定](AGENTS.md) · [设计](docs/design.md)
 
-## 改变规则
+先给出最小复现、平台、版本、预期结果和脱敏的实际结果。优先添加失败测试，再修根因。不要使用个人数据、真实账户、系统自启或默认端口。不要提交本机路径、登录链接、会话、环境文件或构建产物。贡献按 [MIT](LICENSE) 许可，上游归属见 [NOTICE](NOTICE)。
 
-1. 先写可复现用例：期望行为、平台、DSH 版本、Node 版本、命令和输出。不要用真实 API key 或会话内容。
-2. 改动限制在项目自身，明确 `DSH_WEB_HOME` 与 `DSH_WEB_DSH_HOME` 的边界；测试使用临时目录和单独端口，可以在一次性 `HOME` 下模拟已有的 `~/.dsh`（以及非默认 profile），但禁止默认访问真实 `HOME/.dsh`、真全局服务或任何在线账户。
-3. 启动/停止改动必须证明「未验证的进程不会被 kill」。带 URL/token 的日志视为敏感信息。
-4. 升级/回滚改动必须保留旧安装作为回退，拒绝未确认的第三方 profile；不能通过缺少兼容性检查的隐式升级。
-5. 文档、help 与脚本行为同步。语言默认中文；英文入口保持可用。
+## Go 本地检查
 
-## 验证
+在仓库根目录使用 Go 1.25+，竞态检查另需支持的平台和本机 C 工具链。格式检查预期无输出，模块列表应只有本项目。默认测试模拟 Host，真实安装测试会跳过。
 
 ```bash
-bash -n bin/dsh-web-cli scripts/*.sh lib/*.sh tests/test.sh
-bash tests/test.sh
+gofmt -l cmd internal tests/preview_test.go
+go list -m all
+go vet ./...
+go test -count=3 -timeout 90s ./...
+go test -race -count=1 -timeout 90s ./...
+git diff --check
 ```
 
-有 shellcheck 的机器可跑：
+生命周期改动至少覆盖错误身份、并发启动、启动取消、监管者异常退出、陌生监听者、日志和端口释放。变更存储保护时需含非空工作区、任务、损坏格式与降级反例。不得使用用户数据库作夹具。
+
+## GoReleaser 本地快照
+
+实测 GoReleaser 2.16.0。使用干净的 Git 检出和空的输出位置。已有 `dist/` 时另选干净工作树，不自动清理旧文件。快照名引用当前提交，不能标识未提交改动。下列配置关闭 Release，不签名、不上传。
 
 ```bash
+goreleaser check -f packaging/goreleaser.local.yaml
+test ! -e dist && goreleaser release --snapshot --skip=publish -f packaging/goreleaser.local.yaml
+(cd dist && shasum -a 256 -c checksums.txt)
+```
+
+Linux 没有 shasum 时可改用：
+
+```bash
+(cd dist && sha256sum -c checksums.txt)
+```
+
+预期生成 Darwin、Linux 各 arm64 和 amd64 共四个归档。逐个检查架构及文件清单，仅允许 `dsh-web-cli`、`LICENSE` 和 `NOTICE`。不要把编译结果等同于运行验证。
+
+## 真实安装验收（显式开启）
+
+解包可信的本机归档到新的空目录。以下命令在源码根目录运行，替换二进制绝对路径。需要 npm 和兼容 Node；未指定缓存时会访问 npm。测试使用独立临时 HOME 和端口，检查安装、身份、Cookie、HTML、重启、凭据轮换及端口释放，不请求模型。
+
+```bash
+DSH_TEST_BINARY=/absolute/path/to/dsh-web-cli \
+  go test -run '^TestPreview$' -count=1 -v -timeout 15m ./tests
+```
+
+`DSH_TEST_VERSION` 可指定允许的精确版本；`DSH_TEST_NPM_CACHE` 指向专用缓存并强制 npm 离线。缺包时先核对缓存来源，不要转用私人 npm 配置。报告必须区分在线首装、缓存安装、预置包运行与迁移测试。
+
+## 旧版回归
+
+需要 Bash、Python 3.9+、curl、lsof。现有 GitHub 工作流仅面向旧版，不能替代以上 Go 检查。逐文件检查语法，不要把多个文件作为同一次解析的参数。
+
+```bash
+for f in bin/dsh-web-cli lib/*.sh scripts/*.sh tests/*.sh; do
+  bash -n "$f" || exit 1
+done
+env -i HOME="$HOME" PATH="$PATH" bash tests/test.sh
 shellcheck -S warning bin/dsh-web-cli scripts/*.sh lib/*.sh
 ```
 
-没有真实服务验证的改动必须明确「未验证」，不能用 dry-run 结果冒充真实 end-to-end。涉及 Linux systemd 或 Windows/WSL2 的改变，请给出环境版本和脱敏日志。
+## 常见问题与参考
 
-## 许可
-
-贡献按仓库的 MIT License 许可；上游 DSH 和第三方插图/商标不因此改变版本或归属。请不要复制个人凭据或工作站专属路径（`/Users/<name>`）。
+- 编辑器找不到内部包时，先确认打开的是含 `go.mod` 的工作树，运行 `go env GOMOD`，不要为了消除提示修改全局工作区。
+- 提交兼容性结果时标明实际入口、操作系统、CPU、Node 和 DSH 版本、测试层次及未通过部分。敏感问题遵循[安全报告说明](.github/SECURITY.md)。
+- [Go 测试](https://pkg.go.dev/testing) · [GoReleaser 快照](https://goreleaser.com/customization/snapshots/) · [官方 DSH](https://github.com/deepseek-ai/deepseek-harness)

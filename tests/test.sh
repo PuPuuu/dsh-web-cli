@@ -2,7 +2,8 @@
 # Offline unit tests: isolated temporary HOME + manager root, no launchd/systemd changes.
 set -uo pipefail
 ROOT=$(PWD=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P); printf '%s' "$PWD")
-_home=$(mktemp -d "${TMPDIR:-/tmp}/dsh-web-cli-test.XXXXXX}")
+_home=$(mktemp -d "${TMPDIR:-/tmp}/dsh-web-cli-test.XXXXXX")
+[ -n "$_home" ] && [ -d "$_home" ] || exit 1
 export HOME="$_home"
 trap 'rm -rf -- "$HOME"' EXIT
 export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli"
@@ -137,4 +138,9 @@ case "$("$ROOT/bin/dsh-web-cli" help install 2>/dev/null)" in *'DSH_WEB_DSH_HOME
 start_out="$(dsh_web_address_hint 'http://127.0.0.1:7788/?token=test')"
 case "$start_out" in *'每个进程随机'*'url --raw'*) pass 'login link warns about lifecycle and scripting';; *) fail 'login link warns about lifecycle and scripting';; esac
 case "$("$ROOT/bin/dsh-web-cli" help url 2>/dev/null)" in *'用法：dsh-web-cli url'*) pass 'per-command help available';; *) fail 'per-command help available';; esac
+mkdir -p "$HOME/go-data" "$HOME/go-root"
+: > "$HOME/go-data/.dsh-web-cli-owner.json"
+: > "$HOME/go-root/instance.json"
+assert_rc 1 'reject Go data even when stopped' env DSH_WEB_DSH_HOME="$HOME/go-data" "$ROOT/bin/dsh-web-cli" profile
+assert_rc 1 'reject Go manager root' env DSH_WEB_HOME="$HOME/go-root" "$ROOT/bin/dsh-web-cli" profile
 exit "$fails"

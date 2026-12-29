@@ -33,6 +33,9 @@ dsh_config_check() {
   for p in "$DSH_WEB_DSH_HOME" "$DSH_WEB_RUNTIME"; do dsh_abs "$p" || { dsh_fail 'Internal paths must be absolute.'; return 2; }; done
   [ "$DSH_WEB_DSH_HOME" != "$HOME" ] && [ "$DSH_WEB_DSH_HOME" != "/" ] && [ "$DSH_WEB_DSH_HOME" != "$DSH_WEB_HOME" ] || { dsh_fail 'Refusing to use the home directory, root, or manager root as DSH_HOME.'; return 2; }
   case "$DSH_WEB_DSH_HOME/" in "$DSH_WEB_RUNTIME/"*) dsh_fail 'DSH_HOME must not be inside the managed runtime.'; return 2;; esac
+  if [ -e "$DSH_WEB_HOME/instance.json" ] || [ -d "$DSH_WEB_HOME/.installing" ] || [ -e "$DSH_WEB_DSH_HOME/.dsh-web-cli-owner.json" ] || [ -d "$DSH_WEB_DSH_HOME/.dsh-web-cli-active" ]; then
+    dsh_fail 'Go-managed instance: use the Go binary with a separate root.'; return 2
+  fi
   dsh_port "$DSH_WEB_PORT" || { dsh_fail 'DSH_WEB_PORT must be an integer 1024..65535.'; return 2; }
   [[ "$DSH_WEB_PROFILE" =~ ^[A-Za-z][A-Za-z0-9._-]*$ ]] && [ "$DSH_WEB_PROFILE" != desktop ] || { dsh_fail 'Choose an explicit supported profile (not desktop).'; return 2; }
   dsh_label "$DSH_WEB_LABEL" && dsh_label "$DSH_WEB_UPDATE_LABEL" || { dsh_fail 'Invalid service label.'; return 2; }

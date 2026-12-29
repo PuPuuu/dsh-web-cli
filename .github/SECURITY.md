@@ -1,7 +1,7 @@
 # Security policy
 
-Do not publish authentication tokens, DSH logs containing access URLs, session archives, `.credentials.yaml`, provider API keys, private MCP endpoints or user-specific profile data in public issues.
+Use a disposable home and synthetic data to reproduce issues. Never post login links, tokens, cookies, credentials, private paths, MCP endpoints, session archives, complete logs or environment dumps.
 
-To report a vulnerability privately, use **Security → Report a vulnerability** (GitHub private vulnerability reporting) for this repository. Include the affected release of `dsh-web-cli`, platform, minimal reproduction using a disposable DSH_WEB_HOME and sanitized evidence. Account abuse, DSH upstream vulnerabilities and third-party plugin defects should be reported to the relevant upstream project, not posted publicly here with real data.
+Do not post security details in a public issue. If GitHub offers **Security → Report a vulnerability**, use that private form. Otherwise request a private contact from the maintainer without including details of the issue. Wait for a confirmed private channel before sharing a sanitized reproduction. Include the entry point (Go preview or legacy Bash), commit, platform, Node and DSH versions.
 
-This project does not host model APIs or collect keys. Its tested guarantees are limited to the wrapper's own installation, localhost binding, state validation and lifecycle code; the upstream DSH package is a separate dependency.
+This repository covers the local manager, not upstream DSH, provider accounts or third-party plugins. Report issues in those projects to their respective maintainers. See [security boundaries](../docs/security.md).
