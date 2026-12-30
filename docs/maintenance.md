@@ -1,15 +1,15 @@
 # Go 维护手册：迁移、备份、恢复与托管
 
-2026-12-30 · v0.1.0 · 本机单用户。默认 `web` 与外部数据交接分开操作 · [新装](go-preview.md) · [English](#english)
+2026-12-30 · v0.2.0 · 本机单用户。默认 `web` 与外部数据交接分开操作 · [新装](go-preview.md) · [English](#english)
 
 ## 按数据来源选命令
 
 | 现在的情况 | 下一步 |
 | --- | --- |
 | Web 首次打开，看不到桌面历史 | 先[核对两边的数据目录](reusing-existing-home.md)，保留两边的新增内容。更换 CLI 不会自动合并对话 |
-| 只有官方桌面或 Web 数据，没有旧 Bash 安装 | [主线源码的 `adopt`](reusing-existing-home.md#复用已有官方目录开发版) 需要先停写、核实版本并建立独立冷备。`v0.1.0` 不提供此命令 |
+| 只有官方桌面或 Web 数据，没有旧 Bash 安装 | [v0.2.0 的 `adopt`](reusing-existing-home.md#复用已有官方目录) 需要先停写、核实版本并建立独立冷备。`v0.1.0` 不提供此命令 |
 | 有本项目的旧 Bash 启动器和安装记录 | 按第 1 节选择 `migrate` 或 `migrate --reuse-home`，不要把官方数据根当成旧管理根 |
-| 已有 Go 实例 | 先核实 `doctor` 的数据目录。接管实例不能走普通备份或升级；撤回用 `detach`，不回灌数据 |
+| 已有 Go 实例 | 只换管理器请看[更新已有 Go 实例](go-preview.md#更新已有-go-实例)。接管实例不能走普通备份或升级；撤回用 `detach`，不回灌数据 |
 
 ## 操作前先确认
 
@@ -195,6 +195,6 @@ export DSH_WEB_NODE="$NODE_DIR/bin/node"
 
 ## English
 
-For a desktop or Web home without a legacy Bash launcher, see [existing data](reusing-existing-home.en.md). The source-only `adopt` command is distinct from `migrate --reuse-home` and is not included in v0.1.0.
+For a desktop or Web home without a legacy Bash launcher, see [existing data](reusing-existing-home.en.md). The v0.2.0 `adopt` command is distinct from `migrate --reuse-home` and is not included in v0.1.0.
 
 Stop all writers and unregister services before maintenance. `migrate` copies a recognized legacy Bash installation without upgrading it. The explicit `--reuse-home` mode keeps the original external profile and data in place, requires an independent offline copy and writes an ownership record. Stop first and use `detach` to release that ownership without restoring old files. `backup` stores the runtime and sensitive data; `verify` checks integrity, not trust. `restore` and `upgrade` create separate instances and never replace the source. Use absolute paths, a fresh destination and `--dry-run` first. Only `--apply` authorizes a write. Keep both sides if new sessions exist. Do not run duplicate schedules. `recover` quarantines provably stale state only. User services and Windows are experimental. See [existing installations](reusing-existing-home.en.md) and [quick start](README.en.md).

@@ -14,7 +14,7 @@
 - Go 入口在 `cmd/dsh-web-cli`。`internal/instance` 负责配置与目录，`internal/dsh` 负责官方包、入口、版本和存储格式，`internal/manager` 负责安装、监管、控制和事件。Go 1.25+，标准库优先，不把 Shell 命令拼接搬进 Go。
 - `bin/`、`lib/`、`scripts/` 是旧实现。勿改变原用户目录、默认 profile、启动器和服务。旧版只做必要的数据保护与兼容修复。Go 版不应回退到旧脚本。
 
-开发版新装对齐官方数据根（显式 `DSH_WEB_DSH_HOME` 覆盖 `DSH_HOME`，否则 `~/.dsh`）和 Web 端口 3080。已有实例仍以保存的配置为准。`existing_home` 不允许重试或换空目录；`adopt` 需要操作者核实版本、停写和冷备。测试同时隔离 HOME、DSH_HOME、DSH_WEB_HOME 和 DSH_WEB_DSH_HOME，不能只换管理根。
+v0.2.0 新装对齐官方数据根（显式 `DSH_WEB_DSH_HOME` 覆盖 `DSH_HOME`，否则 `~/.dsh`）和 Web 端口 3080。已有实例仍以保存的配置为准。`existing_home` 不允许重试或换空目录；`adopt` 需要操作者核实版本、停写和冷备。测试同时隔离 HOME、DSH_HOME、DSH_WEB_HOME 和 DSH_WEB_DSH_HOME，不能只换管理根。
 
 ## 不可破坏的行为
 

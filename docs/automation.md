@@ -1,31 +1,31 @@
 # 脚本和 AI Agent 调用指南
 
-v0.1.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai-agent-安装) · [操作手册](go-preview.md) · [维护手册](maintenance.md)
+v0.2.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai-agent-安装) · [操作手册](go-preview.md) · [维护手册](maintenance.md)
 
 [全新安装](#agent-快速安装) · [只读巡检](#只读查询) · [字段与错误码](#输出和退出码) · [Python 示例](#最小只读示例)
 
 ## Agent 快速安装
 
-**目标：本机单用户、全新独立实例、手动启停。** 只负责将 Web 登录入口启动到可用状态。需要保留 DSH 数据、已有旧启动器或不清楚目标时，停止新装，转到[已有实例](reusing-existing-home.md)。只做巡检时跳到[只读查询](#只读查询)。
+**目标：本机单用户、全新实例、手动启停。** 只负责将 Web 登录入口启动到可用状态。需要保留 DSH 数据、已有旧启动器或不清楚目标时，停止新装，转到[已有实例](reusing-existing-home.md)。只做巡检时跳到[只读查询](#只读查询)。
 
-**版本边界**：下方流程固定使用 `v0.1.0`，不可套用到开发版。开始前请用户确认是否用过桌面版或其他 DSH。只检查授权路径是否存在，不读取会话或账户。发现 `~/.dsh`、自定义 `DSH_HOME` 或其他安装时先停下，不能默认替用户创建一个看似丢失历史的空实例。
+**版本边界**：下方流程固定使用 `v0.2.0`，不适用于旧版升级或接管。开始前请用户确认是否用过桌面版或其他 DSH。只检查授权路径是否存在，不读取会话或账户。发现 `~/.dsh`、自定义 `DSH_HOME` 或其他安装时先停下，不能默认替用户创建一个看似丢失历史的空实例。
 
-开发版先用 `help --json` 确认能力。新装使用 `DSH_WEB_DSH_HOME`、`DSH_HOME`、`~/.dsh` 的优先序和端口 `3080`。`doctor --json` 的 `data.uses_official_home` 表示本次目录与官方默认解析结果是否一致，`null` 代表无法核实。`false` 时先核对目录。`profile --json` 的 `data.data_home` 为本机路径，不要向外发送。`doctor` 的 `data.issues` 包含 `existing_home` 或 `install` 返回该错误时，不重试、不换目录。`adopt` 是人工确认原版本、停写和冷备后的独立操作，不在自动安装授权内。
+先用 `help --json` 确认能力。新装使用 `DSH_WEB_DSH_HOME`、`DSH_HOME`、`~/.dsh` 的优先序和端口 `3080`。`doctor --json` 的 `data.uses_official_home` 表示本次目录与官方默认解析结果是否一致，`null` 代表无法核实。`false` 时先核对目录。`profile --json` 的 `data.data_home` 为本机路径，不要向外发送。`doctor` 的 `data.issues` 包含 `existing_home` 或 `install` 返回该错误时，不重试、不换目录。`adopt` 是人工确认原版本、停写和冷备后的独立操作，不在自动安装授权内。
 
 ### 1. 只读检查，先给用户方案
 
 - 仅检查用户指定的目标和当前命令入口，不扫描其他目录。支持 macOS / Linux 的 arm64、amd64；要求可信的 Node.js `^24.22.3 || >=26.13.1` 和 npm。缺依赖就报告，不自动安装全局软件。
-- 计划使用 `~/dsh-web-cli-0.1.0` 存程序、`~/.local/share/dsh-web-cli-go` 存实例、其下的 `dsh-home` 存数据，端口 `18788`。用绝对路径核对是否已存在、是否有别名和配置覆盖。目标已占用、已有未确认入口或端口冲突时先停下，不改路径绕过。
-- 说明将从 [v0.1.0 Release](https://github.com/shkey/dsh-web-cli/releases/tag/v0.1.0) 下载未签名的管理器、写入上述目录和缓存、通过 npm 安装 `@deepseek-ai/dsh@0.3.0-rc.5`、启动后台进程。**等用户明确授权下载、安装和启动。** 不注册系统服务，不请求模型。
+- 计划使用 `~/dsh-web-cli-0.2.0` 存程序、`~/.local/share/dsh-web-cli-go` 存实例、`~/.dsh` 存数据，端口 `3080`。用绝对路径核对是否已存在、是否有别名和配置覆盖。目标已占用、已有未确认入口或端口冲突时先停下，不改路径绕过。
+- 说明将从 [v0.2.0 Release](https://github.com/shkey/dsh-web-cli/releases/tag/v0.2.0) 下载未签名的管理器、写入上述目录和缓存、通过 npm 安装 `@deepseek-ai/dsh@0.3.0-rc.5`、启动后台进程。**等用户明确授权下载、安装和启动。** 不注册系统服务，不请求模型。
 
 ### 2. 获取 CLI，再预检同一组参数
 
 按[终端下载](go-preview.md#终端下载)选择平台归档，核对可信来源、同名 SHA-256 和文件清单，解压到新的程序目录。不得执行远程脚本。已有可信二进制时核对路径和版本，不覆盖。以下是命令示意；自动化用绝对路径和参数数组，逐条解析结果。不拼接 Shell，不继承完整环境、Cookie、密钥或旧的 `DSH_WEB_*` 覆盖。每次调用都显式传入相同的 HOME、可信 PATH、管理根和端口。
 
 ```bash
-CLI="$HOME/dsh-web-cli-0.1.0/dsh-web-cli"
+CLI="$HOME/dsh-web-cli-0.2.0/dsh-web-cli"
 export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli-go"
-export DSH_WEB_PORT=18788
+export DSH_WEB_PORT=3080
 "$CLI" help --json
 "$CLI" doctor --json
 ```
@@ -34,10 +34,10 @@ export DSH_WEB_PORT=18788
 
 | 命令 | 继续条件 |
 | --- | --- |
-| `help` | `data.version` 为 `0.1.0`，`data.commit` 为 `b0ee54b`，平台匹配，命令目录中 `install` 支持 JSON 且 `effect` 为 `write` |
-| `doctor` | `data.mode == "fresh"`、`data.installed == false`、`data.issues` 为空数组、`data.port` 与计划一致 |
+| `help` | `data.version` 为 `0.2.0`，`data.commit` 与 `v0.2.0` 标签指向的提交短哈希一致，平台匹配，命令目录中 `install` 支持 JSON 且 `effect` 为 `write` |
+| `doctor` | `data.mode == "fresh"`、`data.installed == false`、`data.uses_official_home == true`、`data.issues` 为空数组、`data.port` 与计划一致 |
 
-**不能用 `status.state == "stopped"` 判断是否需要安装。** 未安装与已停止都可能返回这个值。`doctor` 报 `isolated` 或 `adopted` 时已存在实例，只读查询，不重装、不擅自启动。
+**不能用 `status.state == "stopped"` 判断是否需要安装。** `isolated` 是兼容旧脚本的实例类型值，不保证和桌面目录隔离，必须另查 `uses_official_home`。 未安装与已停止都可能返回这个值。`doctor` 报 `isolated` 或 `adopted` 时已存在实例，只读查询，不重装、不擅自启动。
 
 ### 3. 经授权后安装一次
 
@@ -47,7 +47,7 @@ export DSH_WEB_PORT=18788
 "$CLI" install --no-autostart --json
 ```
 
-检查 `data.state == "web_ready"`、`data.port == 18788` 和 `data.version == "0.3.0-rc.5"`。失败、超时或输出残缺时，保留目录，只读复查；不要重试写操作。
+检查 `data.state == "web_ready"`、`data.port == 3080` 和 `data.version == "0.3.0-rc.5"`。失败、超时或输出残缺时，保留目录，只读复查；不要重试写操作。
 
 ### 4. 验证并交给用户
 
@@ -55,7 +55,7 @@ export DSH_WEB_PORT=18788
 "$CLI" status --json --stable-for 15s
 ```
 
-检查**顶层** `state == "web_ready"`、`web_ready == true`、`running == true`、`port == 18788`、`reason_codes` 为空数组，`installed_version` 和 `running_version` 均为 `0.3.0-rc.5`。`ready: null` 表示业务功能未验证。报告 CLI 和 DSH 版本、端口及检查结果；让用户在自己的终端进入程序目录运行 `./dsh-web-cli url`。**Agent 不执行 `url` 或 `url --raw`，不索取链接。**
+检查**顶层** `state == "web_ready"`、`web_ready == true`、`running == true`、`port == 3080`、`reason_codes` 为空数组，`installed_version` 和 `running_version` 均为 `0.3.0-rc.5`。`ready: null` 表示业务功能未验证。报告 CLI 和 DSH 版本、端口及检查结果；让用户在自己的终端进入程序目录运行 `./dsh-web-cli url`。**Agent 不执行 `url` 或 `url --raw`，不索取链接。**
 
 ## 只读查询
 
@@ -115,7 +115,7 @@ from pathlib import Path
 import subprocess
 
 home = Path.home()
-cli = home / "dsh-web-cli-0.1.0/dsh-web-cli"
+cli = home / "dsh-web-cli-0.2.0/dsh-web-cli"
 root = home / ".local/share/dsh-web-cli-go"
 p = subprocess.run(
     [str(cli), "status", "--json", "--stable-for", "15s"],

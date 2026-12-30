@@ -16,7 +16,7 @@
 | `internal/service` | 生成及验证用户单元，核对管理器路径、摘要及注册内容 |
 | `packaging/goreleaser.local.yaml` | 无 CGO 的本地四目标快照，含许可和归属，不上传 |
 
-## 官方数据根与兼容性（开发版）
+## 官方数据根与兼容性（v0.2.0）
 
 - 管理根保存程序和监管状态，数据根由 `DSH_HOME` 传给 Host。默认数据及端口对照官方 `@deepseek-ai/dsh-home-paths`、`dsh-base`、`dsh-web-app` 的已验包：`~/.dsh`、`sessions`、`storages`、`127.0.0.1:3080`。`work` 是进程工作目录，不是数据根，也不是用户项目工作区。
 - 新装仍保留固定 DSH 版本、私有运行目录、`--no-open` 和手动获取登录链接。已安装实例的描述优先于 `DSH_HOME`；显式管理器参数冲突时不静默切换。
