@@ -1,6 +1,6 @@
 # dsh-web-cli 仓库协作约定
 
-适用于本仓库 · Go 手动预览与旧 Bash 入口并存 · 2026-12-29
+适用于本仓库 · Go 预览与旧 Bash 入口并存 · 2026-12-30
 
 ## 范围与入口
 
@@ -15,14 +15,20 @@
 3. 保持配置读取无副作用。预检与实际执行共用判断；持有租约后复检存储。禁止静默降级、覆盖已有实例或手工编造数据归属。新增 DSH 版本要验证实际包和隔离登录；改变默认 pin 需要独立兼容与恢复证据。
 4. 保留脚本依赖的 JSON 字段、退出码和显式 `url --raw`。认证入口不是业务探针；未知值保留 `null`。行为变化同步帮助、中英文入口、手册和更新记录。
 
+## 维护和平台
+
+- `internal/legacy` 只解析已知 launcher，禁止执行。`internal/snapshot` 负责目录摘要与复制。维护必须保留源、独占新目标、最后发布描述；不隐式启动副本、不回灌、不根据进程记录强杀。`recover` 只隔离可证明失效的记录。
+- 服务适配在 `internal/service`。默认测试只能使用临时 HOME 与 mock 命令。Windows 文件、锁和控制台调用独立在平台文件中，交叉编译不算原生验收。
+- 私有 Node 只从经核验的官方归档导入。不要把运行包、签名密钥或用户快照放进 Git。工作流草稿和本地快照配置应保持构建矩阵一致，禁止自动公开发布。
+
 ## 验证与交付
 
 ```bash
-gofmt -l cmd internal tests/preview_test.go
+gofmt -l cmd internal tests
 go vet ./...
 go test -count=1 ./...
 go test -race -count=1 ./...
 git diff --check
 ```
 
-改动旧版时另跑逐文件语法检查和隔离 Shell 测试。详细命令、真实发行包验收和 GoReleaser 见 [CONTRIBUTING](CONTRIBUTING.md)。只生成本地快照，不覆盖现有 `dist/`，不提交制品。报告实测系统、架构、上游版本及未验证范围，区分模拟 Host、原生运行、转译和交叉编译。
+改动旧版时另跑逐文件语法检查和隔离 Shell 测试。详细命令、真实发行包验收和 GoReleaser 见 [CONTRIBUTING](CONTRIBUTING.md)。默认只生成本地快照，不覆盖现有 `dist/`，不提交制品。报告实测系统、架构、上游版本及未验证范围，区分模拟 Host、原生运行、转译和交叉编译。

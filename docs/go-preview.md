@@ -1,6 +1,6 @@
 # 用户操作手册：Go 单二进制预览版
 
-2026-12-29 · 本机单用户，手动启停 · [English](#english) · [源码与打包](../CONTRIBUTING.md) · [已有数据请先读这里](reusing-existing-home.md)
+2026-12-30 · 本机单用户，默认手动启停 · [English](#english) · [源码与打包](../CONTRIBUTING.md) · [已有数据请先读这里](reusing-existing-home.md)
 
 ## 1. 准备
 
@@ -61,12 +61,13 @@ export DSH_WEB_PORT=18788
 - `stop` 只请求本次 Host 优雅退出，等待约 30 秒，不自动强杀。已安装但停止的实例再次停止也成功。`restart` 会中断当前页面，重新执行 `url` 获取本轮链接。
 - `url --raw` 只打印链接，勿用于公开流水线。`logs` 默认 40 条，数量允许 1 至 10000，仅展示管理事件，不提供上游原始输出。
 - `--version` 仅显示管理器版本和提交；源码直编默认 `dev unknown`。`version` 另列推荐、磁盘安装与运行版本。`profile` 输出预期目录，不保证目录已经生成。
-- 暂不提供 `migrate`、`upgrade`、`auto-upgrade`、`rollback`、`remove` 或系统托管。停用只需停止，不会自动删除数据。退回旧入口仅适用于旧数据一直独立且未迁移的情况。
+- 旁路 `migrate`、`upgrade`、`backup`、`restore`、`recover`、私有 Node 及实验性用户服务见[维护手册](maintenance.md)。不提供原地回灌或自动更新。手动实例停用只需停止，系统托管实例先注销。退回旧入口仅适用于旧数据一直独立且未迁移的情况。
 
 ## 4. 配置、版本与多实例
 
 | 变量 | 新装规则 |
 |---|---|
+| `DSH_WEB_NODE` | 可选私有 Node 绝对路径；已安装实例使用原路径 |
 | `DSH_WEB_HOME` | 默认 `~/.local/share/dsh-web-cli-go`，保存 `instance.json`、`runtime`、`work`、`run`、`logs` |
 | `DSH_WEB_DSH_HOME` | 默认管理根下的 `dsh-home`；自定义目录必须独立、空白。外部 `DSH_HOME` 不能切换实例 |
 | `DSH_WEB_PORT` | 1024 至 65535，默认 7788；首次安装的 `--port` 优先，之后清除冲突覆盖 |
@@ -107,6 +108,8 @@ DSH_WEB_CHANNEL=next ./dsh-web-cli check
 | `unknown` | 归属不明或记录冲突。`running: false` 不证明已停止，不要强杀或删除锁 |
 | `stopped` | 未发现本实例的运行记录和租约；不表示端口一定空闲 |
 
+`status --json --stable-for 15s` 要求同一启动代连续采样就绪。可指定 1 秒到 5 分钟的窗口，最多额外等待 45 秒。短时 `auth_unavailable` 会重新计时；身份、配置或存储异常不会被当成正常。未完成连续验证可能返回 `stabilizing`。普通 `status` 仍是即时检查。
+
 `status` 仅在 `web_ready` 退出 0，其他状态退出 1。一般命令成功为 0，操作失败为 1，用法错误通常为 2。配置冲突等早期错误可能只有 stderr，没有 JSON。
 
 ## 常见问题（FAQ）
@@ -115,7 +118,7 @@ DSH_WEB_CHANNEL=next ./dsh-web-cli check
 - **目录非空、缺少归属记录或配置冲突**：确认选择的是正确根、正确版本的程序。保留原目录，换新目录试用，不要拷贝、伪造或手改归属文件。
 - **安装中断**：若已有有效 `instance.json`，先检查 `status`、`doctor` 和 `logs`；确认停止且安装完整后使用 `start`，不要重复安装。残留 `.installing` 或候选目录时保留现场。
 - **换了 Node 或找不到 npm**：启动使用首次安装时的绝对 Node 路径。恢复兼容的原路径后重新预检；`status` 和 `stop` 不要求当前 PATH 能找到 Node。不要直接改 JSON。
-- **启动超时或控制连接失败**：先查状态和管理事件。Host 可能仍在写数据；保留 `run/go.json`、`.dsh-web-cli-active` 及数据目录，确认实际归属后再处理。没有自动接管或安全强制恢复命令。
+- **启动超时或控制连接失败**：先查状态和管理事件。Host 可能仍在写数据；保留 `run/go.json`、`.dsh-web-cli-active` 及数据目录，确认实际归属后再处理。可用 `recover --dry-run` 检查能否隔离失效记录；不能强制接管。
 - **工作区或会话不可用**：停止继续写入，保留完整数据和原版本。仅换回旧程序不等于恢复数据。详见[已有实例说明](reusing-existing-home.md)。
 
 ## 参考资料
@@ -124,4 +127,4 @@ DSH_WEB_CHANNEL=next ./dsh-web-cli check
 
 ## English
 
-See the [English quick start](README.en.md). Select one new private manager root per instance. On a fresh install, use the same `DSH_WEB_PORT` for preflight and installation. Use `run` for foreground operation or `start` for background supervision. Only `status` with `state=web_ready` exits zero; `ready` remains unknown. On identity conflicts preserve the files and check for other writers. Never publish the output of `url --raw`. See [existing users](reusing-existing-home.en.md) before changing versions.
+See the [English quick start](README.en.md) and [maintenance notes](maintenance.md#english). Select one new private manager root per instance. On a fresh install, use the same `DSH_WEB_PORT` for preflight and installation. Use `run` for foreground operation or `start` for background supervision. Only `status` with `state=web_ready` exits zero; `ready` remains unknown. On identity conflicts preserve the files and check for other writers. Never publish the output of `url --raw`. See [existing users](reusing-existing-home.en.md) before changing versions.

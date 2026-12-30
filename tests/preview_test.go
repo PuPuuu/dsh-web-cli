@@ -29,6 +29,12 @@ func TestPreview(t *testing.T) {
 	home := t.TempDir()
 	root := filepath.Join(home, "Go 实例")
 	env := []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + os.Getenv("PATH"), "DSH_WEB_HOME=" + root, "DSH_TELEMETRY_DISABLED=1"}
+	if node := os.Getenv("DSH_TEST_PRIVATE_NODE"); node != "" {
+		if !filepath.IsAbs(node) {
+			t.Fatal("私有 Node 必须为绝对路径")
+		}
+		env = append(env, "DSH_WEB_NODE="+node, "PATH=/nonexistent")
+	}
 	if cache := os.Getenv("DSH_TEST_NPM_CACHE"); cache != "" {
 		env = append(env, "npm_config_cache="+cache, "npm_config_offline=true")
 	}
@@ -130,6 +136,71 @@ func TestPreview(t *testing.T) {
 	if conn, err := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.1:%d", port), time.Second); err == nil {
 		conn.Close()
 		t.Fatal("测试端口仍有监听")
+	}
+	if os.Getenv("DSH_TEST_METRICS") == "1" {
+		measure(t, root, env, must)
+	}
+	if target := os.Getenv("DSH_TEST_UPGRADE"); target != "" {
+		if status.Version != "0.3.0-rc.5" {
+			t.Fatal("迁移夹具需要 v2 源版本")
+		}
+		workspace := filepath.Join(home, "workspace example")
+		if err := os.Mkdir(workspace, 0700); err != nil {
+			t.Fatal(err)
+		}
+		fixture := fmt.Sprintf(`{"unit":{"name":"workspace","version":2},"global":{"initialized":true,"workspaceIds":["sample"],"archivedSessionIds":[],"pinnedSessionIds":[]},"tables":{"workspaces":{"sample":{"path":%q,"title":"Fixture","sessionIds":[],"createdAt":"2026-12-28T00:00:00.000Z","updatedAt":"2026-12-28T00:00:00.000Z"}}}}`, workspace)
+		storage := func(dir string) string { return filepath.Join(dir, "dsh-home", "storages", "workspace.json") }
+		if err := os.WriteFile(storage(root), []byte(fixture), 0600); err != nil {
+			t.Fatal(err)
+		}
+		snap := filepath.Join(home, "snapshot")
+		dst := filepath.Join(home, "candidate")
+		restored := filepath.Join(home, "restored")
+		for _, mode := range []string{"--dry-run", "--apply"} {
+			must("upgrade", "--to", target, "--backup", snap, "--dest", dst, mode)
+			if mode == "--dry-run" {
+				for _, p := range []string{snap, dst} {
+					if _, err := os.Lstat(p); !os.IsNotExist(err) {
+						t.Fatal("预检产生了副作用")
+					}
+				}
+			}
+		}
+		must("verify", "--from", snap)
+		must("restore", "--from", snap, "--dest", restored, "--apply")
+		for _, pair := range [][2]string{{dst, target}, {restored, status.Version}, {root, status.Version}} {
+			env = append(env, "DSH_WEB_HOME="+pair[0], "DSH_WEB_VERSION="+pair[1])
+			must("start")
+			if err := json.Unmarshal(must("status", "--json"), &status); err != nil || status.Version != pair[1] || !status.WebReady {
+				t.Fatal("副本验证失败")
+			}
+			must("stop")
+			b, err := os.ReadFile(storage(pair[0]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var data struct {
+				Unit   struct{ Version int }
+				Tables struct {
+					Workspaces   map[string]struct{ Title, Path, DefaultEnvironmentID string }
+					Environments map[string]struct{ Resources []struct{ Path string } }
+				}
+			}
+			if json.Unmarshal(b, &data) != nil || data.Tables.Workspaces["sample"].Title != "Fixture" {
+				t.Fatal("工作区 ID 或标题丢失")
+			}
+			ws := data.Tables.Workspaces["sample"]
+			if pair[0] == dst {
+				res := data.Tables.Environments[ws.DefaultEnvironmentID].Resources
+				if data.Unit.Version != 3 || ws.DefaultEnvironmentID == "" || len(res) != 1 || res[0].Path != workspace {
+					t.Fatal("v3 环境关联错误")
+				}
+			} else if data.Unit.Version != 2 || ws.Path != workspace {
+				t.Fatal("源或恢复副本的 v2 工作区被改写")
+			}
+		}
+		t.Log("非空工作区 v2 → v3、ID 和环境关联通过")
+		t.Log("旁路升级、验证快照、恢复及源实例回读通过")
 	}
 	t.Logf("DSH %s：全新安装、认证、重启、凭据轮换、端口释放通过", status.Version)
 }

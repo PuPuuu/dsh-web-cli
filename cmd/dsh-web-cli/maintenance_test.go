@@ -1,0 +1,193 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/shkey/dsh-web-cli/internal/instance"
+	"github.com/shkey/dsh-web-cli/internal/manager"
+)
+
+func put(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func withData(t *testing.T) instance.Config {
+	t.Helper()
+	c := testInstance(t)
+	put(t, filepath.Join(c.ProfilePath(), "package.json"), `{"dependencies":{},"dsh":{"profile":{"bundles":["@deepseek-ai/dsh-base","@deepseek-ai/dsh-web-app"]}}}`)
+	put(t, filepath.Join(c.ProfilePath(), "cordis.patch.yml"), "# default\n[]\n")
+	put(t, filepath.Join(c.Data, "storages", "workspace.json"), `{"unit":{"name":"workspace","version":2},"tables":{"workspaces":{"a":{"title":"fixture"}}}}`)
+	put(t, filepath.Join(c.Data, "sessions", "one"), "old")
+	return c
+}
+
+func TestBackupRestoreNeverOverwrites(t *testing.T) {
+	c := withData(t)
+	ctx := t.Context()
+	snap := filepath.Join(filepath.Dir(c.Root), "snap")
+	dest := snap + "-new"
+	args := []string{"backup", "--dest", snap}
+	if !errors.Is(execute(ctx, args), errUsage) || !errors.Is(execute(ctx, append(args, "--dry-run", "--apply")), errUsage) {
+		t.Fatal("需要明确模式")
+	}
+	if err := execute(ctx, append(args, "--dry-run")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(snap); !os.IsNotExist(err) {
+		t.Fatal("预检写入磁盘")
+	}
+	if err := execute(ctx, append(args, "--apply")); err != nil {
+		t.Fatal(err)
+	}
+	if execute(ctx, append(args, "--apply")) == nil {
+		t.Fatal("不应覆盖快照")
+	}
+	if err := execute(ctx, []string{"verify", "--from", snap}); err != nil {
+		t.Fatal(err)
+	}
+	live := filepath.Join(c.Data, "sessions", "one")
+	put(t, live, "new")
+	restore := []string{"restore", "--from", snap, "--dest", dest, "--apply"}
+	if err := execute(ctx, restore); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{live: "new", filepath.Join(dest, "dsh-home", "sessions", "one"): "old"} {
+		if b, err := os.ReadFile(path); err != nil || string(b) != want {
+			t.Fatalf("错误的数据版本：%s", path)
+		}
+	}
+	put(t, filepath.Join(snap, "dsh-home", "sessions", "one"), "tamper")
+	restore[4] = dest + "-second"
+	if execute(ctx, restore) == nil {
+		t.Fatal("篡改后的快照不可恢复")
+	}
+	if _, err := os.Lstat(restore[4]); !os.IsNotExist(err) {
+		t.Fatal("未通过校验却写入目标")
+	}
+}
+
+func TestBackupRefusesLiveOrOverlapping(t *testing.T) {
+	c := withData(t)
+	ctx := t.Context()
+	dest := filepath.Join(filepath.Dir(c.Root), "other")
+	if execute(ctx, []string{"backup", "--dest", filepath.Join(c.Root, "nested"), "--apply"}) == nil {
+		t.Fatal("接受了嵌套目标")
+	}
+	if err := manager.Start(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := manager.Stop(ctx, c); err != nil {
+			t.Error(err)
+		}
+	}()
+	for _, cmd := range [][]string{{"backup", "--dest", dest, "--apply"}, {"recover", "--apply"}} {
+		if execute(ctx, cmd) == nil {
+			t.Fatal("允许维护活跃实例")
+		}
+	}
+	if st, err := manager.Inspect(ctx, c); err != nil || !st.WebReady {
+		t.Fatal("影响了现有 Host")
+	}
+}
+
+func TestRecoveryRequiresDeadProcesses(t *testing.T) {
+	c := withData(t)
+	ctx := t.Context()
+	marker := filepath.Join(c.Data, ".dsh-web-cli-active")
+	if err := os.Mkdir(marker, 0700); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	state := map[string]any{"config": c, "id": id, "pid": os.Getpid(), "supervisor_pid": 2147483646}
+	if err := instance.CreateJSON(c.State(), state); err != nil {
+		t.Fatal(err)
+	}
+	if execute(ctx, []string{"recover", "--apply"}) == nil {
+		t.Fatal("运行中 PID 不应恢复")
+	}
+	if err := os.Rename(c.State(), c.State()+".original"); err != nil {
+		t.Fatal(err)
+	}
+	state["pid"] = 2147483645
+	if err := instance.CreateJSON(c.State(), state); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(ctx, []string{"recover", "--dry-run"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(ctx, []string{"recover", "--apply"}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := manager.Inspect(ctx, c); err != nil || st.State != "stopped" {
+		t.Fatal("未解除残留状态")
+	}
+	if _, err := os.Stat(filepath.Join(c.Root, "run", "stale-"+id+".json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLegacyMigrationCopiesOnly(t *testing.T) {
+	c := withData(t)
+	ctx := t.Context()
+	tools := t.TempDir()
+	if err := os.Symlink(c.Node, filepath.Join(tools, "node")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools)
+	root := c.Root
+	dest := root + "-migrated"
+	// 将本测试的合成布局变成 Bash 夹具，不执行真实 npm。
+	for i, p := range []string{c.File(), c.Owner()} {
+		if err := os.Rename(p, fmt.Sprintf("%s.hold%d", root, i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, filepath.Join(root, "install.json"), `{"version":"0.3.0-rc.5"}`)
+	put(t, filepath.Join(root, "bin", "dsh-web-cli"), fmt.Sprintf(`#!/bin/sh
+# Generated by dsh-web-cli install; the manager root is fixed to this instance.
+export DSH_WEB_HOME='%s'
+[ -n "${DSH_WEB_DSH_HOME:-}" ] || DSH_WEB_DSH_HOME='%s'
+[ -n "${DSH_WEB_PROFILE:-}" ] || DSH_WEB_PROFILE=web
+[ -n "${DSH_WEB_PORT:-}" ] || DSH_WEB_PORT=%d
+export DSH_WEB_DSH_HOME DSH_WEB_PROFILE DSH_WEB_PORT
+exec /old/bin/dsh-web-cli "$@"
+`, root, c.Data, c.Port))
+	args := []string{"migrate", "--from", root, "--dest", dest}
+	if err := execute(ctx, append(args, "--dry-run")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		t.Fatal("迁移预检写入目标")
+	}
+	put(t, filepath.Join(c.Data, "cordis.patch.yml"), "- id: custom")
+	if execute(ctx, append(args, "--apply")) == nil {
+		t.Fatal("放行了额外 patch")
+	}
+	put(t, filepath.Join(c.Data, "cordis.patch.yml"), "[]")
+	if err := execute(ctx, append(args, "--apply")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(c.Owner()); !os.IsNotExist(err) {
+		t.Fatal("旧目录被修改")
+	}
+	t.Setenv("DSH_WEB_HOME", dest)
+	copied, ok, err := instance.Load("")
+	if err != nil || !ok || copied.Root != dest || copied.Version != c.Version || copied.Port != c.Port || copied.CheckLayout() != nil {
+		t.Fatalf("迁移配置错误：%v", err)
+	}
+}

@@ -13,17 +13,20 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/shkey/dsh-web-cli/internal/dsh"
 	"github.com/shkey/dsh-web-cli/internal/instance"
+	"github.com/shkey/dsh-web-cli/internal/service"
 )
 
 const readyMessage = "Web 已就绪；使用 dsh-web-cli url 获取登录链接。"
 
 // Start 只等待托管进程的握手，不把用户终端或控制管道传给 Node。
 func Start(ctx context.Context, c instance.Config) error {
+	if err := manual(c); err != nil {
+		return err
+	}
 	if status, err := Inspect(ctx, c); err != nil {
 		return err
 	} else if status.Running {
@@ -41,8 +44,14 @@ func Start(ctx context.Context, c instance.Config) error {
 		return err
 	}
 	defer r.Close()
-	cmd := exec.Command(exe, "run")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd := exec.Command(exe, "run", "--handshake")
+	control, err := cmd.StdinPipe()
+	if err != nil {
+		w.Close()
+		return err
+	}
+	defer control.Close()
+	prepareSupervisor(cmd)
 	cmd.Stdout = w
 	cmd.Stderr = w
 	cmd.Dir = filepath.Join(c.Root, "work")
@@ -52,7 +61,7 @@ func Start(ctx context.Context, c instance.Config) error {
 	if err != nil {
 		return err
 	}
-	// 握手完成前仍持有刚刚创建的进程。取消只通知这个子进程，不查找或猜测 PID。
+	// 用单独的 stdin 管道确认握手；启动器取消或消失时，监管者只停止自己的 Host。
 	defer cmd.Process.Release()
 	wait, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -60,19 +69,28 @@ func Start(ctx context.Context, c instance.Config) error {
 	line, err := bufio.NewReader(r).ReadString('\n')
 	wake()
 	if err != nil || wait.Err() != nil {
-		signalErr := cmd.Process.Signal(syscall.SIGTERM)
+		_, signalErr := control.Write([]byte{0})
 		return fmt.Errorf("启动握手中断，请核对 status：%w", errors.Join(wait.Err(), err, signalErr))
 	}
 	if strings.TrimSpace(line) != readyMessage {
 		return errors.New(strings.TrimSpace(line))
 	}
-	return nil
+	_, err = control.Write([]byte{1})
+	return err
 }
 
 // CheckStart 与 restart 共用非破坏性检查。真正启动时在持有租约后检查存储。
 func CheckStart(ctx context.Context, c instance.Config) (string, error) {
 	if err := c.CheckLayout(); err != nil {
 		return "", err
+	}
+	if c.Schema == 2 {
+		if err := c.ValidateAdoption(); err != nil {
+			return "", err
+		}
+		if _, err := os.Lstat(filepath.Join(c.LegacyRoot, "run", "process.json")); !errors.Is(err, os.ErrNotExist) {
+			return "", errors.New("旧管理器有进程记录，无法安全启动")
+		}
 	}
 	entry, err := dsh.Entry(c.Runtime(), c.Version)
 	if err != nil {
@@ -84,7 +102,26 @@ func CheckStart(ctx context.Context, c instance.Config) (string, error) {
 	return entry, nil
 }
 
-func Run(ctx context.Context, c instance.Config) (result error) {
+func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
+	if managed {
+		if err := service.CheckManaged(c); err != nil {
+			return err
+		}
+	} else {
+		lease, err := exclusive(c.Owner())
+		if err != nil {
+			return err
+		}
+		defer func() { result = errors.Join(result, lease.Close()) }()
+		if err := manual(c); err != nil {
+			return err
+		}
+	}
+	lock, err := lockInstance(c)
+	if err != nil {
+		return err
+	}
+	defer func() { result = errors.Join(result, lock.Close()) }()
 	if _, err := current(c); !errors.Is(err, ErrStopped) {
 		return errors.New("已有运行记录或租约，拒绝重复启动")
 	}
@@ -96,7 +133,7 @@ func Run(ctx context.Context, c instance.Config) (result error) {
 		return err
 	}
 	// 故障退出时保留目录，防止父进程消失而仍有 Node 写入。
-	if err := os.Mkdir(marker(c), 0700); err != nil {
+	if err := instance.CreatePrivate(marker(c)); err != nil {
 		return fmt.Errorf("无法取得数据目录独占租约：%w", err)
 	}
 	var saved *session
@@ -123,7 +160,7 @@ func Run(ctx context.Context, c instance.Config) (result error) {
 	rand.Read(nonce[:])
 	s := session{Config: c, ID: hex.EncodeToString(nonce[:]), Supervisor: os.Getpid()}
 	dir := filepath.Dir(s.socket())
-	if err := os.Mkdir(dir, 0700); err != nil {
+	if err := instance.CreatePrivate(dir); err != nil {
 		return err
 	}
 	defer os.Remove(dir)
@@ -144,6 +181,7 @@ func Run(ctx context.Context, c instance.Config) (result error) {
 	}
 	out := &output{c: c}
 	cmd := dsh.Command(c, entry)
+	prepareHost(cmd)
 	cmd.Stdout = out
 	cmd.Stderr = out
 	cmd.WaitDelay = 2 * time.Second
@@ -155,7 +193,7 @@ func Run(ctx context.Context, c instance.Config) (result error) {
 	}
 	s.PID = cmd.Process.Pid
 	if err := instance.CreateJSON(c.State(), s); err != nil {
-		signalErr := cmd.Process.Signal(syscall.SIGTERM)
+		signalErr := requestExit(cmd.Process)
 		return errors.Join(err, signalErr, cmd.Wait())
 	}
 	saved = &s
@@ -177,7 +215,7 @@ func Run(ctx context.Context, c instance.Config) (result error) {
 		if stopping {
 			return nil
 		}
-		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		if err := requestExit(cmd.Process); err != nil && !errors.Is(err, os.ErrProcessDone) {
 			return err
 		}
 		stopping = true

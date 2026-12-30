@@ -25,8 +25,6 @@ type session struct {
 	Supervisor int             `json:"supervisor_pid"`
 }
 
-func (s session) socket() string { return filepath.Join("/tmp", "dsh-web-"+s.ID, "control") }
-
 type Status struct {
 	Supervisor     *int     `json:"supervisor"`
 	ReasonCodes    []string `json:"reason_codes"`
@@ -164,6 +162,9 @@ func URL(ctx context.Context, c instance.Config) (string, error) {
 }
 
 func Stop(ctx context.Context, c instance.Config) error {
+	if err := manual(c); err != nil {
+		return err
+	}
 	reply, err := call(ctx, c, "stop")
 	if errors.Is(err, ErrStopped) {
 		return nil

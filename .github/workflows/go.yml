@@ -1,0 +1,155 @@
+name: Go checks
+
+'on':
+  pull_request:
+  push:
+  workflow_dispatch:
+    inputs:
+      dsh_integration:
+        description: Install and exercise official DSH on Linux (main only)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      commit:
+        description: Resolved tag commit to test before drafting a release
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
+  GOWORK: 'off'
+  GOPROXY: 'off'
+  GOFLAGS: -mod=readonly
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Check formatting, standard library only, vet and offline tests
+        run: |
+          HOME=$(mktemp -d)
+          export HOME
+          unset DSH_TEST_BINARY
+          unformatted=$(gofmt -l .)
+          if [[ -n "$unformatted" ]]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+          modules=$(go list -m all)
+          [[ "$modules" == "$(go list -m)" ]]
+          go vet ./...
+          go test -count=1 -timeout 90s ./...
+          go test -race -count=1 -timeout 90s ./...
+
+  windows-prototype:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Check native ACLs and executable (not a release target)
+        shell: pwsh
+        run: |
+          go test -count=1 -timeout 90s -run '^TestWindows' ./internal/instance
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Join-Path $env:RUNNER_TEMP 'dsh-web-cli.exe'
+          go build -trimpath -o $exe ./cmd/dsh-web-cli
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $exe --version
+
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.16.0
+          install-only: true
+      - name: Check both configs and reject packaging drift
+        run: |
+          goreleaser check packaging/goreleaser.local.yaml packaging/goreleaser.release.yaml
+          ruby -ryaml <<'RUBY'
+          local = YAML.safe_load_file('packaging/goreleaser.local.yaml')
+          draft = YAML.safe_load_file('packaging/goreleaser.release.yaml')
+          abort 'local publishing must stay disabled' unless local.delete('release') == {'disable' => true}
+          abort 'release must be draft only' unless draft.delete('release') == {'draft' => true}
+          abort 'snapshot and release configurations differ' unless local == draft
+          RUBY
+      - name: Build and verify four local archives without uploading
+        run: |
+          test ! -e dist
+          goreleaser release --snapshot --skip=publish -f packaging/goreleaser.local.yaml
+          cd dist
+          sha256sum --strict -c checksums.txt
+          archives=(*.tar.gz)
+          [[ ${#archives[@]} == 4 && $(wc -l < checksums.txt) == 4 ]]
+          for os in darwin linux; do
+            for arch in amd64 arm64; do
+              archive=(dsh-web-cli_*_"${os}_${arch}.tar.gz")
+              [[ ${#archive[@]} == 1 && -f ${archive[0]} ]]
+              grep -Fqx "$(sha256sum "${archive[0]}")" checksums.txt
+              tar -tzf "${archive[0]}" | LC_ALL=C sort | diff -u <(printf '%s\n' LICENSE NOTICE dsh-web-cli) -
+              bin="$RUNNER_TEMP/dsh-web-cli-${os}-${arch}"
+              tar -xOzf "${archive[0]}" dsh-web-cli > "$bin"
+              go version -m "$bin" | grep -F "GOOS=$os"
+              go version -m "$bin" | grep -F "GOARCH=$arch"
+            done
+          done
+      - name: Test official DSH with the isolated Linux snapshot (opt-in)
+        if: >-
+          github.ref == 'refs/heads/main' && !inputs.commit &&
+          ((github.event_name == 'push' && vars.DSH_INTEGRATION == 'true') ||
+           (github.event_name == 'workflow_dispatch' && inputs.dsh_integration))
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          home=$(mktemp -d)
+          bin="$RUNNER_TEMP/dsh-web-cli-linux-amd64"
+          chmod 700 "$bin"
+          # Use the official Node distribution, not the runner's global npm prefix.
+          (
+            cd "$home"
+            node='node-v24.24.0-linux-x64'
+            base=https://nodejs.org/dist/v24.24.0
+            curl -fsSLO "$base/$node.tar.xz"
+            printf '%s  %s.tar.xz\n' e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 "$node" | sha256sum --strict -c -
+            tar -xJf "$node.tar.xz"
+          )
+          env -i HOME="$home" TMPDIR="$home" PATH="$home/node-v24.24.0-linux-x64/bin:$PATH" \
+            GOTOOLCHAIN=local GOWORK=off GOPROXY=off GOFLAGS=-mod=readonly \
+            DSH_TEST_BINARY="$bin" go test -count=1 -timeout 15m -v -run '^TestPreview$' ./tests

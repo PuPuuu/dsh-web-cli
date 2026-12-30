@@ -1,14 +1,12 @@
 package manager
 
 import (
-	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/shkey/dsh-web-cli/internal/instance"
@@ -80,13 +78,5 @@ func OpenLog(c instance.Config, appendEvents bool) (*os.File, error) {
 	if appendEvents {
 		flags = os.O_APPEND | os.O_CREATE | os.O_WRONLY
 	}
-	f, err := os.OpenFile(c.Log(), flags|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
-	if err != nil {
-		return nil, err
-	}
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Nlink != 1 {
-		return nil, errors.Join(errors.New("管理日志必须为独立的私有普通文件"), err, f.Close())
-	}
-	return f, nil
+	return openPrivateLog(c.Log(), flags)
 }

@@ -62,7 +62,7 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 	if err != nil {
 		return err
 	}
-	npm, err := exec.LookPath("npm")
+	npm, err := dsh.NPM(c.Node)
 	if err != nil {
 		return errors.New("安装 DSH 需要 npm")
 	}
@@ -70,7 +70,7 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(c.Root, 0700); err != nil {
+	if err := instance.EnsurePrivate(c.Root); err != nil {
 		return err
 	}
 	// 独占创建，绝不清理未知安装或向已有 runtime 写入。
@@ -95,9 +95,49 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 			result = errors.Join(result, os.RemoveAll(stage))
 		}
 	}()
+	if err := installPackage(ctx, c, stage, npm, registry); err != nil {
+		return err
+	}
+	if err := instance.EmptyOrMissing(c.Data); err != nil {
+		return err
+	}
+	if err := instance.EnsurePrivate(c.Data); err != nil {
+		return err
+	}
+	if err := instance.EmptyOrMissing(c.Data); err != nil {
+		return err
+	}
+	if err := instance.PrivateDir(c.Root); err != nil {
+		return err
+	}
+	for _, dir := range []string{filepath.Join(c.Root, "work"), filepath.Join(c.Root, "run"), filepath.Join(c.Root, "logs")} {
+		if err := instance.CreatePrivate(dir); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(stage, c.Runtime()); err != nil {
+		return err
+	}
+	stage = ""
+	if err := instance.CreateJSON(c.Owner(), c); err != nil {
+		return fmt.Errorf("runtime 已保留，数据目录绑定失败：%w", err)
+	}
+	if err := instance.CreateJSON(c.File(), c); err != nil {
+		return fmt.Errorf("runtime 已保留，写实例描述失败：%w", err)
+	}
+	return nil
+}
+
+// 安装和旁路升级使用同一个精确版本安装器。只允许在新目录运行。
+func installPackage(ctx context.Context, c instance.Config, stage, npm, registry string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, npm, "install", "--prefix", stage, "--registry="+registry, "--save-exact", "--no-audit", "--no-fund", "--ignore-scripts", dsh.Package+"@"+c.Version)
+	args := []string{"install", "--prefix", stage, "--global=false", "--registry=" + registry, "--save-exact", "--no-audit", "--no-fund", "--ignore-scripts", dsh.Package + "@" + c.Version}
+	if filepath.Base(npm) == "npm-cli.js" {
+		args = append([]string{npm}, args...)
+		npm = c.Node
+	}
+	cmd := exec.CommandContext(ctx, npm, args...)
 	cmd.Dir = stage
 	cmd.Env = append(cmd.Environ(), "PATH="+filepath.Dir(c.Node)+string(os.PathListSeparator)+os.Getenv("PATH"), "npm_config_registry="+registry)
 	if err := cmd.Run(); err != nil {
@@ -116,33 +156,6 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 	}
 	if strings.TrimSpace(string(out)) != c.Version {
 		return errors.New("DSH 实际版本与目标不同")
-	}
-	if err := instance.EmptyOrMissing(c.Data); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(c.Data, 0700); err != nil {
-		return err
-	}
-	if err := instance.EmptyOrMissing(c.Data); err != nil {
-		return err
-	}
-	if err := instance.PrivateDir(c.Root); err != nil {
-		return err
-	}
-	for _, dir := range []string{filepath.Join(c.Root, "work"), filepath.Join(c.Root, "run"), filepath.Join(c.Root, "logs")} {
-		if err := os.Mkdir(dir, 0700); err != nil {
-			return err
-		}
-	}
-	if err := os.Rename(stage, c.Runtime()); err != nil {
-		return err
-	}
-	stage = ""
-	if err := instance.CreateJSON(c.Owner(), c); err != nil {
-		return fmt.Errorf("runtime 已保留，数据目录绑定失败：%w", err)
-	}
-	if err := instance.CreateJSON(c.File(), c); err != nil {
-		return fmt.Errorf("runtime 已保留，写实例描述失败：%w", err)
 	}
 	return nil
 }

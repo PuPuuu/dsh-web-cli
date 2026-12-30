@@ -1,8 +1,8 @@
 # Existing DSH homes: keep your original installation
 
-2026-12-29 · Legacy Bash, desktop, other CLI and early Go builds · [中文](reusing-existing-home.md)
+2026-12-30 · Legacy Bash, desktop, other CLI and early Go builds · [中文](reusing-existing-home.md)
 
-**The Go preview cannot adopt existing data.** Keep your original launcher, version, data home, profile, checkout and service settings. Do not reinstall over them, point the new manager at `~/.dsh`, or copy files into a new instance to bypass the checks.
+**No in-place adoption.** A recognized, stopped legacy Bash installation with the default web profile can be copied into a new root without changing its version. For an existing external home, explicit same-version `migrate --reuse-home` with a verified offline copy can preserve a custom non-desktop profile. See [maintenance](maintenance.md#english). Keep your original launcher, version, data home, profile, checkout and service settings. Do not reinstall over them, point the new manager at `~/.dsh`, or copy files into a new instance to bypass the checks.
 
 ## Which command should I use?
 
@@ -15,7 +15,7 @@
 
 DSH 0.4 may migrate workspace and schedule storage from v2 to v3. Older software may still serve a login page while failing to load workspaces. Rolling back the executable does not undo data changes.
 
-Before considering any future migration, identify all writers and restart mechanisms, stop writes, preserve a complete restorable backup and rehearse on an isolated copy. Check nonempty workspaces, schedules, sessions, plugin paths and restarts. Never overwrite newer sessions with an older backup. Migration and restore are not preview commands.
+Before considering any future migration, identify all writers and restart mechanisms, stop writes, preserve a complete restorable backup and rehearse on an isolated copy. Check nonempty workspaces, schedules, sessions, plugin paths and restarts. Never overwrite newer sessions with an older backup. Migration and restore create new offline copies. Switching writers is always manual.
 
 ## FAQ and references
 

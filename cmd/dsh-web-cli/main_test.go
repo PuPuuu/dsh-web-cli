@@ -57,7 +57,7 @@ func testInstance(t *testing.T) instance.Config {
 	t.Helper()
 	t.Setenv("TEST_DSH_SUBPROCESS", "1")
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
-	for _, k := range []string{"HOME", "PROFILE", "PORT", "DSH_HOME", "VERSION"} {
+	for _, k := range []string{"HOME", "PROFILE", "PORT", "DSH_HOME", "VERSION", "NODE", "REGISTRY", "CHANNEL", "AUTOUPDATE"} {
 		t.Setenv("DSH_WEB_"+k, "")
 	}
 	t.Setenv("HOME", t.TempDir())

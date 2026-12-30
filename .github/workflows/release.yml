@@ -1,0 +1,133 @@
+name: Draft Go release
+
+'on':
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing protected tag on main (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-release-draft
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  resolve:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      object: ${{ steps.target.outputs.object }}
+      commit: ${{ steps.target.outputs.commit }}
+      environment_id: ${{ steps.protection.outputs.environment_id }}
+    steps:
+      - name: Require a fresh dispatch from main and a strict version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          export LC_ALL=C
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+      # An environment name alone does not require approval. Never auto-create it.
+      - name: Require an existing release environment with independent reviewers
+        id: protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" | jq -er '
+            select(.name == "release" and .can_admins_bypass != true) |
+            select(any(.protection_rules[]; .type == "required_reviewers" and
+              .prevent_self_review == true and (.reviewers | length) > 0)) |
+            .id | numbers')
+          echo "environment_id=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the exact tag and check its history and packaging policy
+        id: target
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          object=$(git rev-parse --verify "refs/tags/$TAG")
+          commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          git merge-base --is-ancestor "$commit" refs/remotes/origin/main
+          git diff --exit-code "$GITHUB_SHA" "$commit" -- packaging/goreleaser.{local,release}.yaml
+          printf 'tag=%s\nobject=%s\ncommit=%s\n' "$TAG" "$object" "$commit" >> "$GITHUB_OUTPUT"
+          printf 'Review %s at %s (tag object %s)\n' "$TAG" "$commit" "$object" >> "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    needs: resolve
+    uses: ./.github/workflows/go.yml
+    with:
+      commit: ${{ needs.resolve.outputs.commit }}
+
+  draft:
+    needs: [resolve, ci]
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      COMMIT: ${{ needs.resolve.outputs.commit }}
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GOPROXY: 'off'
+      GOFLAGS: -mod=readonly
+    steps:
+      - name: Require recorded approval for this run and refuse existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT_ID: ${{ needs.resolve.outputs.environment_id }}
+        run: |
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e --argjson id "$ENVIRONMENT_ID" --arg actor "$GITHUB_ACTOR" '
+              any(.[]; .state == "approved" and .user.type == "User" and
+                .user.login != $actor and any(.environments[]; .id == $id))'
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -e --arg tag "$TAG" 'all(.[][]; .tag_name != $tag)'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Recheck tag identity and current main after approval
+        env:
+          TAG_OBJECT: ${{ needs.resolve.outputs.object }}
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$COMMIT" ]]
+          [[ "$(git rev-parse --verify "refs/tags/$TAG")" == "$TAG_OBJECT" ]]
+          [[ "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" == "$COMMIT" ]]
+          git merge-base --is-ancestor "$COMMIT" refs/remotes/origin/main
+          test ! -e dist
+      - name: Create draft only
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.16.0
+          args: release -f packaging/goreleaser.release.yaml
+        env:
+          GORELEASER_CURRENT_TAG: ${{ needs.resolve.outputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}

@@ -23,10 +23,14 @@ import (
 const Package = "@deepseek-ai/dsh"
 const Candidate = "0.4.0-rc.2"
 
-// 仅用于全新实例，按已验证的发行顺序排列。不解析未知版本或推断升级兼容性。
+// 按已验证的发行顺序排列。未知版本不参与升级判断。
 var verified = []string{instance.Pin, "0.4.0-rc.1", Candidate}
 
 func Supported(v string) bool { return slices.Contains(verified, v) }
+
+func Forward(from, to string) bool {
+	return Supported(from) && slices.Index(verified, from) < slices.Index(verified, to)
+}
 
 func CompareTarget(installed, target string) string {
 	i, j := slices.Index(verified, installed), slices.Index(verified, target)
@@ -104,6 +108,9 @@ func NodeVersionOK(v string) bool {
 func Node(ctx context.Context, path string) (string, error) {
 	var err error
 	if path == "" {
+		path = os.Getenv("DSH_WEB_NODE")
+	}
+	if path == "" {
 		path, err = exec.LookPath("node")
 		if err != nil {
 			return "", errors.New("未找到 Node，请先安装兼容版本")
@@ -113,7 +120,7 @@ func Node(ctx context.Context, path string) (string, error) {
 			return "", err
 		}
 	}
-	if !filepath.IsAbs(path) {
+	if !filepath.IsAbs(path) || strings.ContainsAny(path, "\r\n\x00") {
 		return "", errors.New("Node 入口必须是绝对路径")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -199,6 +206,15 @@ func DataCheck(c instance.Config) error {
 func Command(c instance.Config, entry string) *exec.Cmd {
 	cmd := exec.Command(c.Node, entry, "--profile", c.Profile, "--no-open", "--host", "127.0.0.1", "--port", strconv.Itoa(c.Port))
 	cmd.Dir = filepath.Join(c.Root, "work")
+	if c.WorkDir != "" {
+		cmd.Dir = c.WorkDir
+	}
 	cmd.Env = append(cmd.Environ(), "DSH_HOME="+c.Data, "NO_COLOR=1", "PATH="+filepath.Dir(c.Node)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if c.PrimaryRuntime != "" {
+		cmd.Env = append(cmd.Env, "DSH_PRIMARY_RUNTIME="+c.PrimaryRuntime)
+	}
+	if c.Schema == 2 {
+		cmd.Env = append(cmd.Env, "DSH_WEB_HOME="+c.Root, "DSH_WEB_DSH_HOME="+c.Data, "DSH_WEB_PROFILE="+c.Profile, "DSH_WEB_PORT="+strconv.Itoa(c.Port), "DSH_WEB_VERSION="+c.Version, "DSH_WEB_AUTOUPDATE=0")
+	}
 	return cmd
 }

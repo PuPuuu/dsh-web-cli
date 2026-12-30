@@ -2,7 +2,7 @@
 
 [中文](../README.md) · [Manual](go-preview.md#english) · [Existing users](reusing-existing-home.en.md) · [Changes](../CHANGELOG.md) · [Contributing](../CONTRIBUTING.md)
 
-**Go manual preview · 2026-12-29.** Run the official DeepSeek Harness Web UI in your browser without starting the desktop app. This independent project does not provide model access, credits or credentials. It is not a DSH fork.
+**Go preview · 2026-12-30.** Run the official DeepSeek Harness Web UI in your browser without starting the desktop app. This independent project does not provide model access, credits or credentials. It is not a DSH fork.
 
 ## Start a new instance
 
@@ -37,8 +37,8 @@ Installation starts a background supervisor and a Node Host on `127.0.0.1`. Open
 
 - In another terminal select the same manager root. Port (default 7788), data home, profile, version and absolute Node path are saved. Do not override them for an installed instance.
 - `web_ready` requires a login URL and an unauthenticated 401 response. `ready: null` means workspace and session health are unknown. Only `web_ready` makes `status` exit zero. Never clear stale state or kill a process by port.
-- `stable` pins `0.3.0-rc.5`. New installs may explicitly select `0.4.0-rc.1` or `0.4.0-rc.2`. Never open migrated data with an older runtime. No automatic upgrades, migration, rollback, service registration or native Windows support.
-- `./bin/dsh-web-cli` is the legacy Bash launcher. Do not mix roots, use an existing DSH home or replace a running supervisor with a different build. See [existing installations](reusing-existing-home.en.md).
+- `stable` pins `0.3.0-rc.5`. New installs may explicitly select `0.4.0-rc.1` or `0.4.0-rc.2`. Never open migrated data with an older runtime. See [maintenance](maintenance.md#english) for offline backups, side-by-side migration, upgrades and restore, private Node import and experimental login services. No in-place rollback, unattended updates or Windows release artifacts.
+- `./bin/dsh-web-cli` is the legacy Bash launcher. Do not mix roots or replace a running supervisor. An existing external data home requires explicit offline handoff, never a fresh install. See [existing installations](reusing-existing-home.en.md).
 - GoReleaser builds local unsigned snapshots for Darwin and Linux, arm64 and amd64. A build is not a native compatibility test. See [verification scope](design.md).
 
 ## References

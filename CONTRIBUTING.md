@@ -1,6 +1,6 @@
 # 参与开发
 
-2026-12-29 · Go 手动预览版与旧 Bash 版 · [协作约定](AGENTS.md) · [设计](docs/design.md)
+2026-12-30 · Go 预览版与旧 Bash 版 · [协作约定](AGENTS.md) · [设计](docs/design.md)
 
 先给出最小复现、平台、版本、预期结果和脱敏的实际结果。优先添加失败测试，再修根因。不要使用个人数据、真实账户、系统自启或默认端口。不要提交本机路径、登录链接、会话、环境文件或构建产物。贡献按 [MIT](LICENSE) 许可，上游归属见 [NOTICE](NOTICE)。
 
@@ -9,7 +9,7 @@
 在仓库根目录使用 Go 1.25+，竞态检查另需支持的平台和本机 C 工具链。格式检查预期无输出，模块列表应只有本项目。默认测试模拟 Host，真实安装测试会跳过。
 
 ```bash
-gofmt -l cmd internal tests/preview_test.go
+gofmt -l cmd internal tests
 go list -m all
 go vet ./...
 go test -count=3 -timeout 90s ./...
@@ -48,9 +48,23 @@ DSH_TEST_BINARY=/absolute/path/to/dsh-web-cli \
 
 `DSH_TEST_VERSION` 可指定允许的精确版本；`DSH_TEST_NPM_CACHE` 指向专用缓存并强制 npm 离线。缺包时先核对缓存来源，不要转用私人 npm 配置。报告必须区分在线首装、缓存安装、预置包运行与迁移测试。
 
+## 扩展验收与发布约束
+
+- `DSH_TEST_PRIVATE_NODE` 指向可信私有 Node 绝对路径，验收进程不再通过系统 PATH 查找 Node。`DSH_TEST_UPGRADE=0.4.0-rc.2` 从默认 0.3 源对合成非空工作区验收备份、旁路升级和恢复。需准备两版 npm 缓存和额外复制空间。
+- `DSH_TEST_METRICS=1` 需要 Unix 的 `ps`，交替运行直接 Node 和监管启动各三次。计时到首次未认证 401，采样各 PID 的 RSS，不计 npm、浏览器、模型调用或独占物理内存。样本量不足以推断普遍提速。
+- `go.yml` 在 push 和 PR 运行 Go 检查、Windows 原型检查与四平台快照，Linux 真包验收只在主线手动选中或仓库变量 `DSH_INTEGRATION=true` 的主线推送时运行。可使用 actionlint 和 GoReleaser 验证配置。
+
+```bash
+actionlint .github/workflows/go.yml .github/workflows/release.yml
+goreleaser check packaging/goreleaser.local.yaml packaging/goreleaser.release.yaml
+```
+
+- `release.yml` 只允许从 main 手动指定已存在的 `vX.Y.Z` 标签，复核主线祖先、标签对象和 CI，经过独立审批后仅创建草稿。启用前须由仓库管理员保护 main 和标签，配置 `release` 环境、限制 main、设置必需审核者并禁止自审和管理员绕过。环境、访问权限或审批记录不满足时应停止，不绕过。未在真实仓库触发过此流程。
+- 不向日常测试提供发布密钥，不直接在本机运行发布配置。公开发布、签名和公证另行审核。旧脚本的服务和 Go 服务不共享注册。
+
 ## 旧版回归
 
-需要 Bash、Python 3.9+、curl、lsof。现有 GitHub 工作流仅面向旧版，不能替代以上 Go 检查。逐文件检查语法，不要把多个文件作为同一次解析的参数。
+需要 Bash、Python 3.9+、curl、lsof。旧版 `tests.yml` 不替代新增 `go.yml` 检查。逐文件检查语法，不要把多个文件作为同一次解析的参数。
 
 ```bash
 for f in bin/dsh-web-cli lib/*.sh scripts/*.sh tests/*.sh; do

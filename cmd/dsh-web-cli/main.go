@@ -10,11 +10,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
+	"time"
 
 	"github.com/shkey/dsh-web-cli/internal/dsh"
 	"github.com/shkey/dsh-web-cli/internal/instance"
@@ -26,18 +27,31 @@ var commit = "unknown"
 var errUsage = errors.New("用法错误，请查看 dsh-web-cli help")
 var errUnhealthy = errors.New("实例未就绪")
 
-const usage = `dsh-web-cli — Go 手动预览版（仅本机）
+const usage = `dsh-web-cli — Go 预览版（仅本机）
   install [--no-autostart] [--port PORT]   在空目录安装官方 DSH 并启动
   start | run | stop | restart            后台启动、前台监管、停止或重启
-  status [--json]                         进程、Web 与业务状态分开报告
+  status [--json] [--stable-for 15s]      即时查询或验证同一实例连续就绪
   url [--raw]                             显式获取敏感登录链接，勿分享
   logs [N]                                最近 N 条管理事件，不含原始日志
   profile | version | check | doctor      路径、版本、检查更新或环境预检
+  node import --from FILE --sha256 HEX --dest NEW  私有 Node 导入（需 --dry-run 或 --apply）
+  service status                          查看用户级系统托管
+  service install|remove --dry-run|--apply 预检或登记、注销自启
   --version                               仅管理器版本
 默认 ~/.local/share/dsh-web-cli-go，端口 7788。新装需 Node 与 npm。
-DSH_WEB_HOME、DSH_WEB_DSH_HOME 仅可指定全新私有目录，不能复用 ~/.dsh。
-仅支持内置 web，默认沿用已选定版本；可在新装时设置 DSH_WEB_VERSION。
-暂不支持系统托管、跨版升级或自动更新。`
+新装仅接受全新私有目录；已有外部数据须显式 migrate --reuse-home。
+新装仅支持内置 web，已有实例保留已固定版本；可在新装时设置 DSH_WEB_VERSION。
+维护命令需选 --dry-run 或 --apply（verify 仅读取），指定绝对路径：
+  migrate --from OLD --dest NEW           同版本旁路复制已停止的 Bash 实例
+  migrate --from OLD --dest NEW --reuse-home --backup COPY --node NODE [--work-dir DIR]
+                                          停机核实冷副本后同版本接管外部数据
+  detach                                  撤回已停止实例的外部数据归属
+  backup --dest SNAP                      停机备份数据与运行包
+  verify --from SNAP                      复核备份摘要
+  restore --from SNAP --dest NEW          恢复到全新目录，不覆盖现状
+  upgrade --to VERSION --backup SNAP --dest NEW  备份后生成旁路候选
+  recover                                 仅隔离确认失效的运行记录
+不自动切换、迁移或删除旧数据。`
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -59,8 +73,16 @@ func execute(ctx context.Context, args []string) error {
 		return nil
 	}
 	op, rest := args[0], args[1:]
+	if runtime.GOOS == "windows" && os.Getenv("DSH_WEB_EXPERIMENTAL_WINDOWS") != "1" {
+		switch op {
+		case "--version", "--help", "-h", "help", "status", "version", "doctor", "profile", "check", "stop":
+		default:
+			return errors.New("Windows 仍为原型，须在隔离测试机显式设置 DSH_WEB_EXPERIMENTAL_WINDOWS=1")
+		}
+	}
 	var port string
-	var needsInstance bool
+	var needsInstance, jsonStatus bool
+	var stableFor time.Duration
 	switch op {
 	case "help", "-h", "--help":
 		if len(rest) != 0 {
@@ -92,8 +114,21 @@ func execute(ctx context.Context, args []string) error {
 			return fmt.Errorf("%w；只支持手动 install [--no-autostart] [--port PORT]", errUsage)
 		}
 	case "status":
-		if len(rest) > 1 || len(rest) == 1 && rest[0] != "--json" {
-			return errUsage
+		for len(rest) > 0 {
+			switch {
+			case rest[0] == "--json" && !jsonStatus:
+				jsonStatus = true
+				rest = rest[1:]
+			case rest[0] == "--stable-for" && len(rest) >= 2 && stableFor == 0:
+				duration, e := time.ParseDuration(rest[1])
+				if e != nil || duration < time.Second || duration > 5*time.Minute {
+					return errUsage
+				}
+				stableFor = duration
+				rest = rest[2:]
+			default:
+				return errUsage
+			}
 		}
 	case "url":
 		needsInstance = true
@@ -105,15 +140,29 @@ func execute(ctx context.Context, args []string) error {
 		if len(rest) > 1 {
 			return errUsage
 		}
-	case "start", "run", "stop", "restart":
+	case "service":
+		needsInstance = true
+		if !(len(rest) == 1 && rest[0] == "status" || len(rest) == 2 && (rest[0] == "install" || rest[0] == "remove") && (rest[1] == "--apply" || rest[1] == "--dry-run")) {
+			return errUsage
+		}
+	case "run":
+		needsInstance = true
+		if len(rest) > 1 || len(rest) == 1 && rest[0] != "--managed" && rest[0] != "--handshake" {
+			return errUsage
+		}
+	case "start", "stop", "restart":
 		needsInstance = true
 		fallthrough
 	case "profile", "version", "check", "doctor":
 		if len(rest) > 0 {
 			return errUsage
 		}
-	case "upgrade", "auto-upgrade", "remove", "migrate", "rollback":
-		return errors.New("此预览版尚未开放该操作，未作更改")
+	case "node":
+		return importNode(ctx, rest)
+	case "migrate", "backup", "restore", "verify", "upgrade", "recover", "detach":
+		return maintain(ctx, op, rest)
+	case "auto-upgrade", "remove", "rollback":
+		return errors.New("此预览版尚未开放该操作；回退请用 restore 创建独立副本，未作更改")
 	default:
 		return errUsage
 	}
@@ -165,8 +214,8 @@ func execute(ctx context.Context, args []string) error {
 		}
 		return nil
 	case "status":
-		st, err := manager.Inspect(ctx, c)
-		if len(rest) > 0 {
+		st, err := manager.WaitStable(ctx, c, stableFor)
+		if jsonStatus {
 			if e := json.NewEncoder(os.Stdout).Encode(st); e != nil {
 				return e
 			}
@@ -191,7 +240,20 @@ func execute(ctx context.Context, args []string) error {
 	case "start":
 		return start(ctx, c)
 	case "run":
-		return manager.Run(ctx, c)
+		if len(rest) > 0 && rest[0] == "--handshake" {
+			watch, cancel := context.WithCancel(ctx)
+			defer cancel()
+			go func() {
+				var b [1]byte
+				if _, err := io.ReadFull(os.Stdin, b[:]); err != nil || b[0] != 1 {
+					cancel()
+				}
+			}()
+			return manager.Run(watch, c, false)
+		}
+		return manager.Run(ctx, c, len(rest) > 0)
+	case "service":
+		return manager.Service(ctx, c, rest[0], len(rest) == 2 && rest[1] == "--apply", os.Stdout)
 	case "stop", "restart":
 		if op == "restart" {
 			if _, err := manager.CheckStart(ctx, c); err != nil {
@@ -241,19 +303,25 @@ func doctor(ctx context.Context, c instance.Config, installed bool) error {
 	fmt.Printf("管理器：%s\n数据目录：%s\nprofile：%s\n地址：%s\n", c.Root, c.Data, c.Profile, c.Address())
 	var issues []error
 	if installed {
+		if c.Schema == 2 {
+			fmt.Println("同版本接管：保留原 profile 和数据；不自动升级。")
+		}
 		if err := c.CheckLayout(); err != nil {
 			return err
 		}
 	}
-	if path, err := dsh.Node(ctx, c.Node); err != nil {
-		issues = append(issues, err)
+	path, nodeErr := dsh.Node(ctx, c.Node)
+	if nodeErr != nil {
+		issues = append(issues, nodeErr)
 	} else {
 		fmt.Println("Node：", path)
 	}
 	if !installed {
 		fmt.Println("安装前检查，尚无 Go 实例。")
-		if _, err := exec.LookPath("npm"); err != nil {
-			issues = append(issues, err)
+		if nodeErr == nil {
+			if _, err := dsh.NPM(path); err != nil {
+				issues = append(issues, err)
+			}
 		}
 		issues = append(issues, manager.Preflight(c))
 	} else {
