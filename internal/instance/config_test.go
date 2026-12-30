@@ -10,6 +10,7 @@ func isolated(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("DSH_HOME", "")
 	for _, k := range []string{"HOME", "PROFILE", "PORT", "DSH_HOME", "VERSION"} {
 		t.Setenv("DSH_WEB_"+k, "")
 	}
@@ -21,7 +22,7 @@ func TestConfigPaths(t *testing.T) {
 	t.Setenv("DSH_WEB_HOME", root)
 	t.Setenv("DSH_HOME", filepath.Join(home, ".dsh"))
 	c, installed, err := Load("")
-	if err != nil || installed || c.Data != filepath.Join(c.Root, "dsh-home") {
+	if err != nil || installed || c.Data != filepath.Join(filepath.Dir(c.Root), ".dsh") || c.Port != 3080 {
 		t.Fatalf("%+v %v %v", c, installed, err)
 	}
 	if _, err := os.Stat(root); !os.IsNotExist(err) {

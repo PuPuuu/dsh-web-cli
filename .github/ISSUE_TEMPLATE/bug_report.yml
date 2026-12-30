@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: "Remove access tokens, cookies, API keys, conversations and private URLs before submitting. Use a disposable DSH_WEB_HOME if possible."
+      value: "Remove access tokens, cookies, API keys, conversations and private URLs before submitting. Use a disposable HOME and separate empty manager and data directories. Changing DSH_WEB_HOME alone does not isolate data."
   - type: input
     id: wrapper
     attributes:
@@ -24,11 +24,11 @@ body:
     attributes:
       label: Data layout and profile (sanitized)
       description: >-
-        State whether you use the default isolated layout or an explicit
-        DSH_WEB_DSH_HOME (existing homes are legacy Bash only), your
-        DSH_WEB_PROFILE, whether another DSH/desktop instance was stopped, and
-        the sanitized `dsh-web-cli doctor` output. Do not paste session data,
-        credentials, tokens or full logs.
+        State whether this is a fresh install, an existing Go instance, an
+        official home handoff or a legacy Bash migration. Include the profile,
+        whether the data roots match and whether other writers were stopped.
+        Redact paths in doctor output. Do not paste session data, credentials,
+        tokens or full logs.
     validations:
       required: true
   - type: input

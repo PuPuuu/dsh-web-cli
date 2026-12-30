@@ -13,6 +13,15 @@ import (
 // VerifyOffline 对比操作者停写后建立的独立冷副本。只比较普通文件字节及链接本身，
 // 不跟随插件软链，不执行数据库恢复，也不把字节相同当作在线数据库一致性的证明。
 func VerifyOffline(ctx context.Context, src, copyDir string) error {
+	return verifyOffline(ctx, src, copyDir, true)
+}
+
+// VerifyOfficialOffline 不接管外部链接。原 Bash 交接可核对历史链接，新入口没有相同的来源证据。
+func VerifyOfficialOffline(ctx context.Context, src, copyDir string) error {
+	return verifyOffline(ctx, src, copyDir, false)
+}
+
+func verifyOffline(ctx context.Context, src, copyDir string, allowLinks bool) error {
 	a, err := sourceDir(src)
 	if err != nil {
 		return err
@@ -59,6 +68,9 @@ func VerifyOffline(ctx context.Context, src, copyDir string) error {
 		case left.IsDir():
 			return nil
 		case left.Mode()&os.ModeSymlink != 0:
+			if !allowLinks {
+				return errors.New("官方数据目录含软链接，冷备不包含链接目标，不能自动交接")
+			}
 			x, err := original.Readlink(path)
 			if err != nil {
 				return err

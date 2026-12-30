@@ -61,13 +61,17 @@ func testInstance(t *testing.T) instance.Config {
 		t.Setenv("DSH_WEB_"+k, "")
 	}
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("DSH_HOME", "")
 	t.Setenv("DSH_WEB_HOME", filepath.Join(os.Getenv("HOME"), "Go 实例"))
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ln.Close()
+	// 旧版夹具继续覆盖 v0.1.0 的独立目录，不污染后续切换到的其他管理根。
+	t.Setenv("DSH_WEB_DSH_HOME", filepath.Join(os.Getenv("DSH_WEB_HOME"), "dsh-home"))
 	c, _, err := instance.Load(fmt.Sprint(ln.Addr().(*net.TCPAddr).Port))
+	t.Setenv("DSH_WEB_DSH_HOME", "")
 	if err != nil {
 		t.Fatal(err)
 	}

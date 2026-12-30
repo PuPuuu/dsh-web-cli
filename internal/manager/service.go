@@ -35,6 +35,9 @@ func Service(ctx context.Context, c instance.Config, op string, apply bool, w io
 	}
 	defer func() { result = errors.Join(result, lock.Close()) }()
 	if op == "install" {
+		if c.Schema == instance.OfficialAdoption {
+			return errors.New("复用已有官方数据时不允许登录自启，请先确认其他写入者已退出")
+		}
 		if err := stopped(c); err != nil {
 			return err
 		}

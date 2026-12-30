@@ -31,5 +31,5 @@ body:
     id: home_mode
     attributes:
       label: DSH data home and profile
-      description: Go preview requires a new data home and web profile. Existing homes are legacy only. Do not include secrets or personal paths.
-      placeholder: Go isolated default / Go separate empty home / legacy custom profile
+      description: Report the data layout and whether existing sessions were visible. Do not include paths, session IDs or credentials.
+      placeholder: v0.1.0 isolated / fresh web / official home handoff / legacy migration

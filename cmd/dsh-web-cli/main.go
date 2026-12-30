@@ -120,7 +120,7 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 		}
 	case "node":
 		return o.importNode(ctx, rest)
-	case "migrate", "backup", "restore", "verify", "upgrade", "recover", "detach":
+	case "adopt", "migrate", "backup", "restore", "verify", "upgrade", "recover", "detach":
 		return o.maintain(ctx, op, rest)
 	case "auto-upgrade", "remove", "rollback":
 		o.code = "unsupported"
@@ -144,6 +144,9 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 			return errors.New("已安装，未重装或降级。使用 start 启动")
 		}
 		if err := manager.Install(ctx, c); err != nil {
+			if errors.Is(err, manager.ErrExistingHome) {
+				o.code = "existing_home"
+			}
 			return err
 		}
 		c, installed, err = instance.Load(port)
@@ -153,7 +156,7 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 		fmt.Fprintln(o.text, "已安装 DSH", c.Version, c.Root)
 		return o.start(ctx, c)
 	case "profile":
-		o.data = map[string]string{"name": c.Profile, "path": c.ProfilePath()}
+		o.data = map[string]string{"name": c.Profile, "path": c.ProfilePath(), "data_home": c.Data}
 		fmt.Fprintln(o.text, c.ProfilePath())
 		return nil
 	case "version":
@@ -176,7 +179,7 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 		if installed {
 			pinned = &c.Version
 		}
-		o.data = map[string]any{"channel": channel, "target": target, "supported": dsh.Supported(target), "configured_version": pinned, "target_newer": installed && dsh.Forward(c.Version, target), "adopted": c.Schema == 2}
+		o.data = map[string]any{"channel": channel, "target": target, "supported": dsh.Supported(target), "configured_version": pinned, "target_newer": installed && dsh.Forward(c.Version, target), "adopted": c.Adopted()}
 		fmt.Fprintf(o.text, "通道目标  %s  (%s)\n", target, channel)
 		if installed {
 			fmt.Fprintf(o.text, "当前固定  %s\n", c.Version)
@@ -279,13 +282,21 @@ func (o *output) doctor(ctx context.Context, c instance.Config, installed bool) 
 	label := "安装前检查"
 	if installed {
 		mode = "isolated"
-		label = "独立实例"
-		if c.Schema == 2 {
+		label = "已安装实例"
+		if c.Adopted() {
 			mode = "adopted"
 			label = "同版本接管"
 		}
 	}
 	fmt.Fprintf(o.text, "%s  ·  %s\n\n管理目录  %s\n数据目录  %s\nProfile   %s\n", label, c.Address(), c.Root, c.Data, c.Profile)
+	var official *bool
+	if home, err := instance.OfficialHome(); err == nil {
+		same := c.Data == home
+		official = &same
+		if !same {
+			fmt.Fprintln(o.text, "注意：当前数据目录与官方 DSH 默认目录不同。历史会话可能在另一目录；不会自动切换或合并。")
+		}
+	}
 	codes := []string{}
 	var problems []error
 	add := func(code string, err error) {
@@ -309,9 +320,16 @@ func (o *output) doctor(ctx context.Context, c instance.Config, installed bool) 
 				_, err := dsh.NPM(node)
 				add("npm_unavailable", err)
 			}
-			add("preflight_failed", manager.Preflight(c))
+			err := manager.Preflight(c)
+			if errors.Is(err, manager.ErrExistingHome) {
+				add("existing_home", err)
+			} else {
+				add("preflight_failed", err)
+			}
 		} else {
-			if c.Schema == 2 {
+			if c.Schema == instance.OfficialAdoption {
+				add("adoption_invalid", dsh.OfficialProfiles(c))
+			} else if c.Schema == instance.LegacyAdoption {
 				add("adoption_invalid", c.ValidateAdoption())
 			}
 			_, err := dsh.Entry(c.Runtime(), c.Version)
@@ -327,10 +345,12 @@ func (o *output) doctor(ctx context.Context, c instance.Config, installed bool) 
 				}
 			}
 			_, err = os.Stat(filepath.Join(c.ProfilePath(), "package.json"))
-			add("profile_missing", err)
+			if c.Schema != instance.OfficialAdoption || !errors.Is(err, os.ErrNotExist) || st.State != "stopped" {
+				add("profile_missing", err)
+			}
 		}
 	}
-	o.data = map[string]any{"mode": mode, "installed": installed, "port": c.Port, "state": state, "issues": codes, "ready": nil}
+	o.data = map[string]any{"mode": mode, "uses_official_home": official, "installed": installed, "port": c.Port, "state": state, "issues": codes, "ready": nil}
 	if len(codes) > 0 {
 		o.code = "diagnostics_failed"
 		return errors.Join(problems...)

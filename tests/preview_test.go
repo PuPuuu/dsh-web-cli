@@ -149,7 +149,12 @@ func TestPreview(t *testing.T) {
 			t.Fatal(err)
 		}
 		fixture := fmt.Sprintf(`{"unit":{"name":"workspace","version":2},"global":{"initialized":true,"workspaceIds":["sample"],"archivedSessionIds":[],"pinnedSessionIds":[]},"tables":{"workspaces":{"sample":{"path":%q,"title":"Fixture","sessionIds":[],"createdAt":"2026-12-28T00:00:00.000Z","updatedAt":"2026-12-28T00:00:00.000Z"}}}}`, workspace)
-		storage := func(dir string) string { return filepath.Join(dir, "dsh-home", "storages", "workspace.json") }
+		storage := func(dir string) string {
+			if dir == root {
+				return filepath.Join(home, ".dsh", "storages", "workspace.json")
+			}
+			return filepath.Join(dir, "dsh-home", "storages", "workspace.json")
+		}
 		if err := os.WriteFile(storage(root), []byte(fixture), 0600); err != nil {
 			t.Fatal(err)
 		}

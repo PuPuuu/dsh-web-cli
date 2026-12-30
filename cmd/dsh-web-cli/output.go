@@ -57,6 +57,7 @@ var messages = map[string]string{
 	"unsupported":        "当前平台或版本不支持该操作。",
 	"invalid_config":     "实例配置无效或存在冲突。",
 	"not_installed":      "未找到 Go 实例。",
+	"existing_home":      "已有 DSH 数据；未切换目录。请核实停写、原版本及冷备，查看 help adopt。",
 	"already_installed":  "该实例已安装，未覆盖。",
 	"not_ready":          "实例尚未就绪，请检查 state 和 reason_codes。",
 	"status_failed":      "无法确认实例状态。",

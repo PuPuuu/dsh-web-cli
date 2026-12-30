@@ -84,7 +84,12 @@ func CheckStart(ctx context.Context, c instance.Config) (string, error) {
 	if err := c.CheckLayout(); err != nil {
 		return "", err
 	}
-	if c.Schema == 2 {
+	if c.Schema == instance.OfficialAdoption {
+		if err := dsh.OfficialProfiles(c); err != nil {
+			return "", err
+		}
+	}
+	if c.Schema == instance.LegacyAdoption {
 		if err := c.ValidateAdoption(); err != nil {
 			return "", err
 		}

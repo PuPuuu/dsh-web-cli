@@ -1,4 +1,4 @@
-# 用户操作手册：Go 单二进制版 v0.1.0
+# 用户操作手册：Go 版（v0.1.0 与主线源码）
 
 2026-12-30 · 本机单用户，默认手动启停 · [English](#english) · [源码与打包](../CONTRIBUTING.md) · [已有数据请先读这里](reusing-existing-home.md)
 
@@ -8,7 +8,7 @@
 
 ## 1. 获取程序
 
-**三选一**：[浏览器下载](../README.md#1-下载并校验)、[终端下载](#终端下载)或[源码构建](#源码构建)。已经拿到程序就直接去第 2 节。程序目录只放 CLI 和许可文件，不是保存会话的管理目录。
+**三选一**：[浏览器下载](../README.md#1-下载并校验)、[终端下载](#终端下载)或[源码构建](#源码构建)。已经拿到发行包就去第 2 节；使用源码版请先核对[开发版默认值](#开发版默认值)。程序目录只放 CLI 和许可文件，不是保存会话的管理目录。
 
 使用当前用户的干净终端，勿用 sudo。检查 Node.js（`^24.22.3 || >=26.13.1`，不含 25.x）和 npm。预留 npm 缓存与 DSH 运行包所需的空间。
 
@@ -64,17 +64,40 @@ npm --version
 
 ### 源码构建
 
-在可信的仓库根目录用 Go 1.25+ 构建。下面使用和发行包相同的目录名，两种方式不要重复执行。直接构建显示 `dev unknown`，不等同于已发布的二进制。
+在可信的主线仓库根目录用 Go 1.25+ 构建。源码版使用单独的程序目录，不覆盖发行包。若目录已存在，先停下核对，不要在旧目录中继续。直接构建的版本显示 `dev unknown`，通过命令帮助确认是否支持官方目录交接。
 
 ```bash
-mkdir -m 700 "$HOME/dsh-web-cli-0.1.0" &&
-  go build -trimpath -o "$HOME/dsh-web-cli-0.1.0/dsh-web-cli" ./cmd/dsh-web-cli &&
-  "$HOME/dsh-web-cli-0.1.0/dsh-web-cli" --version
+mkdir -m 700 "$HOME/dsh-web-cli-dev" &&
+  go build -trimpath -o "$HOME/dsh-web-cli-dev/dsh-web-cli" ./cmd/dsh-web-cli &&
+  cd "$HOME/dsh-web-cli-dev" &&
+  ./dsh-web-cli help adopt
 ```
+
+程序目录和管理根是两回事。换了程序目录，默认仍会找到已有的 Go 实例，不会自动切换数据。
+
+### 开发版默认值
+
+以下变化只适用于新增了 `adopt` 的源码构建，**不是** `v0.1.0` 发行包的行为。
+
+| 项目 | v0.1.0 | 开发版新装 |
+| --- | --- | --- |
+| 数据目录 | 管理根下的 `dsh-home` | `DSH_WEB_DSH_HOME` 优先，其次 `DSH_HOME`，都未指定时用 `~/.dsh` |
+| Web 监听 | `127.0.0.1:7788` | `127.0.0.1:3080`，端口占用时报错，不自动换端口 |
+| 已有实例 | 使用 `instance.json` | 继续使用保存的目录、版本、端口和 profile，换 CLI 不会移动会话 |
+
+管理根仍是 `~/.local/share/dsh-web-cli-go`。`DSH_HOME` 为空白时忽略，支持 `~/` 和相对路径，后者按执行命令时的目录解析；建议使用绝对路径。`DSH_WEB_HOME` 只选择管理根，不再自动隔离数据。要隔离试用须另设空白的 `DSH_WEB_DSH_HOME` 和空闲端口。
+
+在程序目录中先单独运行 `doctor` 核实路径；只有确认目标全新且没有其他写入者时才执行下面的安装。已有历史转到[官方目录交接](reusing-existing-home.md#复用已有官方目录开发版)。不要同时启动桌面和 Web。
+
+```bash
+./dsh-web-cli doctor && ./dsh-web-cli install --no-autostart
+```
+
+成功后不要再执行下一节的安装命令。留在 `~/dsh-web-cli-dev`，由本人运行 `./dsh-web-cli url` 并在本机浏览器打开完整链接，勿分享给他人或 Agent。后续[日常管理](#3-日常管理)使用这个程序目录和同一管理根。
 
 ## 2. 首次安装与登录
 
-下列操作只适合**全新实例**。不要复用 `~/.dsh`、旧脚本目录或早期快照。先确认没有遗留的 `DSH_WEB_*` 覆盖。默认由程序创建 `~/.local/share/dsh-web-cli-go`；若自行创建，必须为空、归当前用户且权限为 0700。`doctor` 与 `install` 使用同一个端口，这里选 18788 而非默认的 7788。
+下列操作适用于 **v0.1.0 发行包的全新实例**。不要将发行包数据指向 `~/.dsh`、旧脚本目录或早期快照。先确认没有遗留的 `DSH_WEB_*` 覆盖。默认由程序创建 `~/.local/share/dsh-web-cli-go`；若自行创建，必须为空、归当前用户且权限为 0700。`doctor` 与 `install` 使用同一个端口，这里选 18788 而非默认的 7788。
 
 ```bash
 cd "$HOME/dsh-web-cli-0.1.0" &&
@@ -104,7 +127,8 @@ cd "$HOME/dsh-web-cli-0.1.0" &&
 新终端中使用同一程序和管理根。默认根无需再导出；非默认根需每次指定。安装后端口、数据目录、profile 和版本已固定。程序不生成全局启动器。
 
 ```bash
-cd "$HOME/dsh-web-cli-0.1.0" && ./dsh-web-cli status
+# 在所用版本的程序目录中运行。
+./dsh-web-cli status
 ```
 
 按需选择一条命令。`stop` 和 `restart` 会中断当前连接和运行中的任务。
@@ -125,7 +149,7 @@ cd "$HOME/dsh-web-cli-0.1.0" && ./dsh-web-cli status
 
 ## 4. 配置、版本与多实例
 
-| 变量 | 新装规则 |
+| 变量 | v0.1.0 新装规则（源码构建见[开发版默认值](#开发版默认值)） |
 |---|---|
 | `DSH_WEB_NODE` | 可选私有 Node 绝对路径；已安装实例使用原路径 |
 | `DSH_WEB_HOME` | 默认 `~/.local/share/dsh-web-cli-go`，保存 `instance.json`、`runtime`、`work`、`run`、`logs` |
@@ -163,6 +187,7 @@ DSH_WEB_CHANNEL=latest ./dsh-web-cli check --json
 ```bash
 (
   export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli-go-04"
+  export DSH_WEB_DSH_HOME="$DSH_WEB_HOME/dsh-home"
   export DSH_WEB_PORT=18789 DSH_WEB_VERSION=0.4.0-rc.2
   ./dsh-web-cli doctor && ./dsh-web-cli install --no-autostart || exit 1
   ./dsh-web-cli status --json

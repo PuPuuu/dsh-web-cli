@@ -32,7 +32,7 @@ var catalog = []section{
 	}},
 	{"安装与诊断", []commandSpec{
 		{"doctor", "检查环境和实例配置", "doctor", "read", true, "新装前请先选定 DSH_WEB_HOME 和 DSH_WEB_PORT。不会启动 Host。"},
-		{"install", "在空目录安装并启动", "install [--port PORT] [--no-autostart]", "write", true, "默认 ~/.local/share/dsh-web-cli-go，端口 7788。\n需要兼容的 Node 和 npm。新装仅支持 web，不注册系统自启。"},
+		{"install", "在空目录安装并启动", "install [--port PORT] [--no-autostart]", "write", true, "管理目录 ~/.local/share/dsh-web-cli-go，端口 3080。数据目录按 DSH_WEB_DSH_HOME、DSH_HOME、~/.dsh 选择。已有数据先看 help adopt。\n需要兼容的 Node 和 npm。新装仅支持 web，不注册系统自启。"},
 		{"version", "查看管理器和 DSH 版本", "version", "read", true, "--version 只显示管理器版本；version 另查磁盘和运行中的 DSH。"},
 		{"check", "检查版本，不升级", "check", "read", true, "stable 查询本地固定版本；latest、next、alpha 访问 registry。"},
 		{"profile", "显示 profile 路径", "profile", "read", true, "路径可能含用户名，对外分享前请脱敏。"},
@@ -43,6 +43,7 @@ var catalog = []section{
 		{"verify", "校验快照完整性", "verify --from SNAP", "read", true, "校验摘要，不证明来源可信或业务可用。"},
 		{"restore", "恢复到新目录", "restore --from SNAP --dest NEW", "plan_apply", true, "保留原实例和新会话，不自动切换。"},
 		{"upgrade", "备份并创建升级副本", "upgrade --to VERSION --backup SNAP --dest NEW", "plan_apply", true, "仅接受已验证的更高精确版本。不会原地降级或启动用户副本。"},
+		{"adopt", "复用已有官方 DSH 数据", "adopt --from DATA --source-version VERSION --backup COPY --confirm-stopped", "plan_apply", true, "核实最后写入版本；退出桌面和其他 Host，禁止重拉，制作独立停机冷备。使用 web，保留原数据，不自动启动。"},
 		{"migrate", "从旧版迁移", "migrate --from OLD --dest NEW", "plan_apply", true, "默认复制同版本实例。若必须保留外部数据路径，另加：\n  --reuse-home --backup COLD --node NODE [--work-dir DIR]\n必须先停写并准备独立冷副本。接管后旧入口不能继续写入。"},
 		{"detach", "撤回外部数据接管", "detach", "plan_apply", true, "先停止实例。仅撤回归属，不回灌数据或切换快捷入口。"},
 		{"recover", "隔离失效运行记录", "recover", "plan_apply", true, "必须确认监管者和 Host 均已退出，不会终止未知进程。"},

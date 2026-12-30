@@ -15,6 +15,36 @@ import (
 
 const Pin = "0.3.0-rc.5"
 
+const (
+	DefaultPort      = 3080
+	LegacyAdoption   = 2
+	OfficialAdoption = 3
+)
+
+func (c Config) Adopted() bool { return c.Schema == LegacyAdoption || c.Schema == OfficialAdoption }
+
+// OfficialHome 遵循上游的 DSH_HOME 和 ~/.dsh 解析顺序。只用于新装和诊断，不能重定向已保存的实例。
+func OfficialHome() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	p := os.Getenv("DSH_HOME")
+	switch {
+	case strings.TrimSpace(p) == "":
+		p = filepath.Join(home, ".dsh")
+	case p == "~":
+		p = home
+	case strings.HasPrefix(p, "~/"), strings.HasPrefix(p, `~\`):
+		p = filepath.Join(home, p[2:])
+	}
+	p, err = filepath.Abs(p)
+	if err != nil {
+		return "", err
+	}
+	return canonical(p)
+}
+
 // Config 只保存可公开描述的运行上下文，不保存进程环境和凭据。
 type Config struct {
 	Schema         int    `json:"schema_version"`
@@ -63,6 +93,9 @@ func contains(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	return err == nil && filepath.IsLocal(rel)
 }
+
+// Overlap 检查已规范化的两个路径是否相同或嵌套。
+func Overlap(a, b string) bool { return contains(a, b) || contains(b, a) }
 
 func (c Config) Owner() string { return filepath.Join(c.Data, ".dsh-web-cli-owner.json") }
 
@@ -149,7 +182,7 @@ func load(selected, portOverride string, environment bool) (Config, bool, error)
 	if root == filepath.Dir(root) || contains(root, home) || root == filepath.Join(home, ".local") || contains(desktop, root) {
 		return c, false, errors.New("管理器目录不得使用系统根、用户目录或桌面数据目录")
 	}
-	c = Config{Schema: 1, Root: root, Data: filepath.Join(root, "dsh-home"), Profile: "web", Port: 7788, Version: Pin}
+	c = Config{Schema: 1, Root: root, Data: desktop, Profile: "web", Port: DefaultPort, Version: Pin}
 	raw, err := os.ReadFile(c.File())
 	installed := err == nil
 	if installed {
@@ -157,7 +190,7 @@ func load(selected, portOverride string, environment bool) (Config, bool, error)
 			return c, false, err
 		}
 		var saved Config
-		if err := json.Unmarshal(raw, &saved); err != nil || (saved.Schema != 1 && saved.Schema != 2) || saved.Root != root || !filepath.IsAbs(saved.Node) || saved.Version == "" {
+		if err := json.Unmarshal(raw, &saved); err != nil || (saved.Schema != 1 && !saved.Adopted()) || saved.Root != root || !filepath.IsAbs(saved.Node) || saved.Version == "" {
 			return c, false, errors.New("实例描述无效或已移动，拒绝操作")
 		}
 		if err := saved.validateMode(desktop); err != nil {
@@ -173,15 +206,22 @@ func load(selected, portOverride string, environment bool) (Config, bool, error)
 	original := c
 	c.Profile = cmp.Or(os.Getenv("DSH_WEB_PROFILE"), c.Profile)
 	c.Version = cmp.Or(os.Getenv("DSH_WEB_VERSION"), c.Version)
-	c.Data, err = canonical(cmp.Or(os.Getenv("DSH_WEB_DSH_HOME"), c.Data))
+	if !installed && os.Getenv("DSH_WEB_DSH_HOME") == "" {
+		c.Data, err = OfficialHome()
+	} else {
+		c.Data, err = canonical(cmp.Or(os.Getenv("DSH_WEB_DSH_HOME"), c.Data))
+	}
 	if err != nil {
 		return c, false, err
 	}
-	if (contains(desktop, c.Data) && c.Schema != 2) || c.Data == filepath.Dir(c.Data) || contains(c.Data, home) || contains(c.Data, root) || (contains(root, c.Data) && c.Data != filepath.Join(root, "dsh-home")) {
+	if (c.Data != desktop && Overlap(desktop, c.Data)) || c.Data == filepath.Dir(c.Data) || contains(c.Data, home) || contains(c.Data, root) || (contains(root, c.Data) && c.Data != filepath.Join(root, "dsh-home")) {
 		return c, false, errors.New("数据目录与管理器目录重叠或不安全")
 	}
-	if c.Profile != "web" && c.Schema != 2 {
-		return c, false, errors.New("预览版仅支持内置 web profile")
+	if !installed && c.Data == desktop && desktop != filepath.Join(home, ".dsh") {
+		return c, false, errors.New("默认 DSH 数据目录是软链接，请先核实实际目录，未自动绑定")
+	}
+	if c.Profile != "web" && c.Schema != LegacyAdoption {
+		return c, false, errors.New("新装仅支持内置 web profile")
 	}
 	if port := cmp.Or(portOverride, os.Getenv("DSH_WEB_PORT")); port != "" {
 		c.Port, err = strconv.Atoi(port)
@@ -209,6 +249,8 @@ func CreateJSON(path string, value any) error {
 	return os.Link(f.Name(), path)
 }
 
+var ErrNonEmpty = errors.New("目录非空")
+
 func EmptyOrMissing(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -218,7 +260,7 @@ func EmptyOrMissing(dir string) error {
 		return err
 	}
 	if len(entries) != 0 {
-		return fmt.Errorf("目录非空，预览版不会接管或覆盖：%s", dir)
+		return fmt.Errorf("%w，不会接管或覆盖：%s", ErrNonEmpty, dir)
 	}
 	return PrivateDir(dir)
 }
@@ -239,15 +281,15 @@ func EnsurePrivate(path string) error {
 
 var safeProfile = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]*$`)
 
-// schema 1 始终是隔离安装；只有显式接管生成的 schema 2 可复用外部数据根。
+// 新装和官方目录交接只使用 web；旧版接管另需核验原启动器信息。
 func (c Config) validateMode(desktop string) error {
-	if c.Schema == 1 {
+	if c.Schema == 1 || c.Schema == OfficialAdoption {
 		if c.LegacyRoot != "" || c.PrimaryRuntime != "" || c.WorkDir != "" {
-			return errors.New("隔离实例不允许使用接管字段")
+			return errors.New("不能使用旧版接管字段")
 		}
 		return nil
 	}
-	if c.Schema != 2 || !safeProfile.MatchString(c.Profile) || strings.EqualFold(c.Profile, "desktop") || !filepath.IsAbs(c.LegacyRoot) || c.LegacyRoot != filepath.Clean(c.LegacyRoot) || contains(c.LegacyRoot, c.Root) || contains(c.Root, c.LegacyRoot) || contains(c.Root, c.Data) || contains(c.Data, c.Root) || contains(c.Data, c.LegacyRoot) || contains(c.LegacyRoot, c.Data) || (contains(desktop, c.Data) && c.Data != desktop) {
+	if c.Schema != LegacyAdoption || !safeProfile.MatchString(c.Profile) || strings.EqualFold(c.Profile, "desktop") || !filepath.IsAbs(c.LegacyRoot) || c.LegacyRoot != filepath.Clean(c.LegacyRoot) || contains(c.LegacyRoot, c.Root) || contains(c.Root, c.LegacyRoot) || contains(c.Root, c.Data) || contains(c.Data, c.Root) || contains(c.Data, c.LegacyRoot) || contains(c.LegacyRoot, c.Data) || (contains(desktop, c.Data) && c.Data != desktop) {
 		return errors.New("接管描述中的目录或 profile 不符合约束")
 	}
 	if c.PrimaryRuntime != "" && c.PrimaryRuntime != filepath.Join(c.Data, "dsh-runtimes", "dsh-primary-runtime") {

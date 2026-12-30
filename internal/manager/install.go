@@ -24,7 +24,11 @@ func checkPort(c instance.Config) error {
 }
 
 // Preflight 是 doctor 和实际安装共用的只读预检，不安装或重写任何目录。
-func Preflight(c instance.Config) error {
+func Preflight(c instance.Config) error { return preflight(c, false) }
+
+var ErrExistingHome = errors.New("发现已有 DSH 数据，未覆盖或改用空目录。请先确认原版本、停写并冷备，再查看 help adopt；独立试用请显式指定新的 DSH_WEB_DSH_HOME")
+
+func preflight(c instance.Config, reuse bool) error {
 	if c.Profile != "web" || !dsh.Supported(c.Version) {
 		return errors.New("仅支持内置 web 和已验证入口的 DSH 版本")
 	}
@@ -43,8 +47,13 @@ func Preflight(c instance.Config) error {
 	if err := instance.EmptyOrMissing(c.Root); err != nil {
 		return err
 	}
-	if err := instance.EmptyOrMissing(c.Data); err != nil {
-		return err
+	if !reuse {
+		if err := instance.EmptyOrMissing(c.Data); err != nil {
+			if errors.Is(err, instance.ErrNonEmpty) {
+				return errors.Join(ErrExistingHome, err)
+			}
+			return err
+		}
 	}
 	if _, err := dsh.Registry(); err != nil {
 		return err
@@ -66,6 +75,19 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 	if err != nil {
 		return errors.New("安装 DSH 需要 npm")
 	}
+	return installRuntime(ctx, c, npm, func() error {
+		if err := instance.EmptyOrMissing(c.Data); err != nil {
+			return err
+		}
+		if err := instance.EnsurePrivate(c.Data); err != nil {
+			return err
+		}
+		return instance.EmptyOrMissing(c.Data)
+	})
+}
+
+// npm 耗时较长，发布前必须重新确认数据仍为空，或与停机冷备完全一致。
+func installRuntime(ctx context.Context, c instance.Config, npm string, checkData func() error) (result error) {
 	registry, err := dsh.Registry()
 	if err != nil {
 		return err
@@ -98,13 +120,10 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 	if err := installPackage(ctx, c, stage, npm, registry); err != nil {
 		return err
 	}
-	if err := instance.EmptyOrMissing(c.Data); err != nil {
+	if err := checkData(); err != nil {
 		return err
 	}
-	if err := instance.EnsurePrivate(c.Data); err != nil {
-		return err
-	}
-	if err := instance.EmptyOrMissing(c.Data); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := instance.PrivateDir(c.Root); err != nil {
@@ -119,6 +138,13 @@ func Install(ctx context.Context, c instance.Config) (result error) {
 		return err
 	}
 	stage = ""
+	if c.Schema == instance.OfficialAdoption {
+		// 外部数据归属必须最后发布，写管理描述失败不能留下无法撤回的归属。
+		if err := instance.CreateJSON(c.File(), c); err != nil {
+			return err
+		}
+		return instance.CreateJSON(c.Owner(), c)
+	}
 	if err := instance.CreateJSON(c.Owner(), c); err != nil {
 		return fmt.Errorf("runtime 已保留，数据目录绑定失败：%w", err)
 	}

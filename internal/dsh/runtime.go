@@ -213,7 +213,7 @@ func Command(c instance.Config, entry string) *exec.Cmd {
 	if c.PrimaryRuntime != "" {
 		cmd.Env = append(cmd.Env, "DSH_PRIMARY_RUNTIME="+c.PrimaryRuntime)
 	}
-	if c.Schema == 2 {
+	if c.Schema == instance.LegacyAdoption {
 		cmd.Env = append(cmd.Env, "DSH_WEB_HOME="+c.Root, "DSH_WEB_DSH_HOME="+c.Data, "DSH_WEB_PROFILE="+c.Profile, "DSH_WEB_PORT="+strconv.Itoa(c.Port), "DSH_WEB_VERSION="+c.Version, "DSH_WEB_AUTOUPDATE=0")
 	}
 	return cmd

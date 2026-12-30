@@ -109,7 +109,7 @@ func (t Transfer) Execute(ctx context.Context, w io.Writer) (result error) {
 	if err != nil {
 		return err
 	}
-	if c.Schema == 2 {
+	if c.Adopted() {
 		return errors.New("外部数据接管实例仅支持同版本管理；请使用独立停机备份，不做自动升级或回灌")
 	}
 	if c.Profile != "web" {
