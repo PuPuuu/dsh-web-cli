@@ -8,6 +8,8 @@
 
 ## TL;DR: Ask an AI agent to install it
 
+**Used DSH before?** [Locate your existing history first](reusing-existing-home.en.md). Release `v0.1.0` uses separate data. New source builds default to `DSH_HOME` or `~/.dsh` and stop on existing data.
+
 Copy this into an agent with local terminal access. Sign in yourself and configure your account or API key in **Models**.
 
 ```text
@@ -15,7 +17,7 @@ Install dsh-web-cli v0.1.0 and start a separate local DSH instance using:
 https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md
 Check dependencies, paths and port read-only. Explain the download source,
 files to be written and startup impact. Wait for my approval.
-Stop on existing instances or failed checks. Do not overwrite, migrate,
+Stop if ~/.dsh, DSH_HOME or a previous installation exists, or checks fail. Do not overwrite, migrate,
 register services or fetch login links. Report versions, port and the
 15-second Web readiness result. Tell me how to sign in myself.
 ```
@@ -34,7 +36,7 @@ On one M1 Mac with DSH `0.3.0-rc.5`, the desktop app used **507.3 MiB**. Running
 
 For one user on macOS or Linux. You need npm and Node.js 24.x starting at 24.22.3, or 26.13.1 or later. Node 25.x is not supported. No Go toolchain or checkout is needed for the release binary.
 
-> **Need your existing sessions or plugins?** [Keep your original installation](reusing-existing-home.en.md). A fresh instance starts with separate data. Do not point it at `~/.dsh` or mix it with the legacy `bin/dsh-web-cli` launcher.
+> **Need your existing sessions or plugins?** [Keep your original installation](reusing-existing-home.en.md). The v0.1.0 release starts with separate data. Do not point it at `~/.dsh` or mix it with the legacy `bin/dsh-web-cli` launcher.
 
 ### 1. Download and verify the CLI
 
@@ -46,7 +48,7 @@ In that directory, compute the digest. On Linux without `shasum`, use `sha256sum
 shasum -a 256 dsh-web-cli_0.1.0_*.tar.gz
 ```
 
-Verify the source and match the digest against the **exact filename** in the manifest before extracting. The binaries are unsigned and not notarized. Do not disable OS protections. Alternatively, [build from source](go-preview.md#源码构建) with Go 1.25+.
+Verify the source and match the digest against the **exact filename** in the manifest before extracting. The binaries are unsigned and not notarized. Do not disable OS protections. For [source builds](go-preview.md#源码构建) with Go 1.25+, use a separate program directory and follow the [source build defaults](go-preview.md#开发版默认值) instead of the release commands below.
 
 ```bash
 mkdir -m 700 "$HOME/dsh-web-cli-0.1.0" &&
@@ -55,7 +57,7 @@ mkdir -m 700 "$HOME/dsh-web-cli-0.1.0" &&
 
 ### 2. Install and start DSH
 
-Use a clean terminal without `DSH_WEB_*` overrides. The default `~/.local/share/dsh-web-cli-go` must be unused. This example uses port 18788 instead of the default 7788. Stop if preflight fails.
+The steps below target release `v0.1.0`. Use a clean terminal without `DSH_WEB_*` overrides. The default `~/.local/share/dsh-web-cli-go` must be unused. This example uses port 18788 instead of the default 7788. Stop if preflight fails.
 
 ```bash
 cd "$HOME/dsh-web-cli-0.1.0" &&

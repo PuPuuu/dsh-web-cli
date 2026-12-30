@@ -2,7 +2,11 @@
 
 2026-12-30 · Legacy Bash, desktop, other CLI and early Go builds · [中文](reusing-existing-home.md)
 
-**No in-place adoption.** A recognized, stopped legacy Bash installation with the default web profile can be copied into a new root without changing its version. For an existing external home, explicit same-version `migrate --reuse-home` with a verified offline copy can preserve a custom non-desktop profile. See [maintenance](maintenance.md#english). Keep your original launcher, version, data home, profile, checkout and service settings. Do not reinstall over them, point the new manager at `~/.dsh`, or copy files into a new instance to bypass the checks.
+**Missing chats?** Use the original binary and environment to run `doctor` and compare the data home with `DSH_HOME` or `~/.dsh`. Release `v0.1.0` defaults to `~/.local/share/dsh-web-cli-go/dsh-home`. Keep both roots. Do not merge, overwrite or edit the ownership files. Sessions and workspace storage live under the data home, not the process working directory. The desktop and Web profiles differ by design.
+
+**Unreleased source builds:** new installations resolve `DSH_WEB_DSH_HOME`, then `DSH_HOME`, then `~/.dsh`, and listen on `127.0.0.1:3080`. Existing instances keep their saved settings. For isolation explicitly choose a different data root, manager root and port. On existing data, stop. `adopt` requires an independently confirmed source version, all writers stopped and a verified private offline copy. It binds the original data without starting it. Never run both writers. See the [handoff procedure](reusing-existing-home.md#复用已有官方目录开发版). This command is not in v0.1.0.
+
+**Legacy Bash installations.** A recognized, stopped legacy Bash installation with the default web profile can be copied into a new root without changing its version. For an existing external home, explicit same-version `migrate --reuse-home` with a verified offline copy can preserve a custom non-desktop profile. See [maintenance](maintenance.md#english). Keep your original launcher, version, data home, profile, checkout and service settings. Do not reinstall over them, point the new manager at `~/.dsh`, or copy files into a new instance to bypass the checks.
 
 ## Which command should I use?
 

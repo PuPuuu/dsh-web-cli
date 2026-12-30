@@ -8,13 +8,15 @@
 
 ## TL;DR：交给 AI Agent 安装
 
+**已经用过 DSH？** [先确认历史会话在哪](docs/reusing-existing-home.md)。发行版 `v0.1.0` 使用独立数据目录；开发版新装默认使用 `DSH_HOME` 或 `~/.dsh`，遇到已有数据会停下，不会自动迁移。
+
 把这段话复制给能操作本机终端的 Agent。它负责安装和检查，你自己登录并在 **Models** 里配置账户或 API 密钥。
 
 ```text
 请按以下指南在本机安装 dsh-web-cli v0.1.0，配置并启动独立的 DSH：
 https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md
 先只读检查依赖、目录和端口，说明下载来源、写入位置和启动影响，等我确认。
-发现已有实例或检查失败就停下。不要覆盖、迁移、注册自启或获取登录链接。
+发现 ~/.dsh、DSH_HOME、已有实例或检查失败就停下。不要覆盖、迁移、注册自启或获取登录链接。
 完成后报告版本、端口和连续 15 秒的 Web 检查结果，告诉我如何自行登录。
 ```
 
@@ -32,11 +34,11 @@ https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md
 
 适用于 macOS 和 Linux 单用户环境。需要 npm 和 Node.js **24.22.3 至 24.x** 或 **26.13.1 及以上**，不支持 25.x。下载发行包无需 Go，也不用克隆仓库。
 
-> **想保留原来的会话或插件？** 新装会创建独立实例，不会导入旧数据。请先看[已有实例怎么处理](docs/reusing-existing-home.md)，不要把新目录指向 `~/.dsh`。
+> 以下步骤针对发行版 `v0.1.0`，不导入旧历史。使用[源码构建](docs/go-preview.md#源码构建)时，先看[开发版默认值](docs/go-preview.md#开发版默认值)。不要让桌面和 Web 同时写同一目录。
 
 ### 1. 下载并校验
 
-按系统和芯片选**一个**压缩包，和 [checksums.txt](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/checksums.txt) 放进同一个新目录。也可以[用终端下载并自动校验](docs/go-preview.md#终端下载)或[从源码构建](docs/go-preview.md#源码构建)。
+按系统和芯片选**一个**压缩包，和 [checksums.txt](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/checksums.txt) 放进同一个新目录。也可以[用终端下载并自动校验](docs/go-preview.md#终端下载)。
 
 | 系统 | ARM64 | x86-64 |
 | --- | --- | --- |

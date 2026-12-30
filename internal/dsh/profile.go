@@ -31,8 +31,12 @@ func DefaultProfile(c instance.Config) error {
 	}
 	dec := json.NewDecoder(strings.NewReader(string(data)))
 	dec.DisallowUnknownFields()
-	if !json.Valid(data) || dec.Decode(&p) != nil || p.Dependencies == nil || len(p.Dependencies) != 0 || !slices.Equal(p.DSH.Profile.Bundles, []string{"@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"}) {
-		return errors.New("仅允许官方基础 web bundles，检测到自定义 profile 或插件，未自动处理")
+	bundles := []string{"@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"}
+	if c.Profile == "desktop" {
+		bundles = append(bundles, "@deepseek-ai/dsh-desktop-host")
+	}
+	if !json.Valid(data) || dec.Decode(&p) != nil || p.Dependencies == nil || len(p.Dependencies) != 0 || !slices.Equal(p.DSH.Profile.Bundles, bundles) {
+		return errors.New("仅允许官方基础 bundles，检测到自定义 profile 或插件，未自动处理")
 	}
 	for _, dir := range []string{c.ProfilePath(), c.Data} {
 		for _, name := range []string{"cordis.yml", "cordis.patch.yml", "cordis.yaml", "cordis.patch.yaml"} {

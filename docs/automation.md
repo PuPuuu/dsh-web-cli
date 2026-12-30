@@ -8,6 +8,10 @@ v0.1.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai
 
 **目标：本机单用户、全新独立实例、手动启停。** 只负责将 Web 登录入口启动到可用状态。需要保留 DSH 数据、已有旧启动器或不清楚目标时，停止新装，转到[已有实例](reusing-existing-home.md)。只做巡检时跳到[只读查询](#只读查询)。
 
+**版本边界**：下方流程固定使用 `v0.1.0`，不可套用到开发版。开始前请用户确认是否用过桌面版或其他 DSH。只检查授权路径是否存在，不读取会话或账户。发现 `~/.dsh`、自定义 `DSH_HOME` 或其他安装时先停下，不能默认替用户创建一个看似丢失历史的空实例。
+
+开发版先用 `help --json` 确认能力。新装使用 `DSH_WEB_DSH_HOME`、`DSH_HOME`、`~/.dsh` 的优先序和端口 `3080`。`doctor --json` 的 `data.uses_official_home` 表示本次目录与官方默认解析结果是否一致，`null` 代表无法核实。`false` 时先核对目录。`profile --json` 的 `data.data_home` 为本机路径，不要向外发送。`doctor` 的 `data.issues` 包含 `existing_home` 或 `install` 返回该错误时，不重试、不换目录。`adopt` 是人工确认原版本、停写和冷备后的独立操作，不在自动安装授权内。
+
 ### 1. 只读检查，先给用户方案
 
 - 仅检查用户指定的目标和当前命令入口，不扫描其他目录。支持 macOS / Linux 的 arm64、amd64；要求可信的 Node.js `^24.22.3 || >=26.13.1` 和 npm。缺依赖就报告，不自动安装全局软件。
@@ -96,7 +100,7 @@ export DSH_WEB_PORT=18788
 | 错误码 | 调用方如何处理 |
 |---|---|
 | `invalid_usage`、`unsupported_output`、`unsupported` | 查命令能力和参数，不自动降级为敏感文本输出 |
-| `invalid_config`、`not_installed`、`already_installed` | 核对目标和环境，不覆盖安装 |
+| `invalid_config`、`not_installed`、`already_installed`、`existing_home` | 核对目标和环境，不覆盖安装 |
 | `not_ready`、`status_failed` | 核对 `state`、`reason_codes`；身份冲突不操作进程 |
 | `diagnostics_failed`、`check_failed` | 检查 `data.issues` 或通道配置，不按健康或已是最新处理 |
 | `cancelled`、`timeout`、`operation_failed` | 保留现场，先核实实际状态；禁止盲目重试写操作 |

@@ -25,7 +25,7 @@ func parseMaintenance(f *flag.FlagSet, args []string, needsMode bool) error {
 			return errUsage
 		}
 		seen[name] = true
-		if (name == "apply" || name == "dry-run" || name == "reuse-home") && arg != "--"+name {
+		if (name == "apply" || name == "dry-run" || name == "reuse-home" || name == "confirm-stopped") && arg != "--"+name {
 			return errUsage
 		}
 	}
@@ -39,6 +39,27 @@ func (o *output) maintain(ctx context.Context, op string, args []string) error {
 	t := manager.Transfer{Operation: op}
 	f := flag.NewFlagSet(op, flag.ContinueOnError)
 	f.SetOutput(io.Discard)
+	if op == "adopt" {
+		f.StringVar(&t.From, "from", "", "已确认的 DSH 数据根")
+		f.StringVar(&t.Backup, "backup", "", "停写后的独立冷备")
+		f.StringVar(&t.Version, "source-version", "", "最后写入数据的 DSH 精确版本")
+		confirmed := f.Bool("confirm-stopped", false, "确认其他写入者已退出并禁止自动重拉")
+		dry := f.Bool("dry-run", false, "只读预检")
+		f.BoolVar(&t.Apply, "apply", false, "安装同版本并绑定，不启动")
+		if parseMaintenance(f, args, true) != nil || *dry == t.Apply || !*confirmed || t.From == "" || t.Backup == "" || t.Version == "" {
+			return errUsage
+		}
+		o.data = map[string]any{"dry_run": *dry, "apply_requested": t.Apply, "reuse_home": true}
+		if err := t.AdoptOfficial(ctx, o.text); err != nil {
+			return err
+		}
+		if t.Apply {
+			fmt.Fprintln(o.text, "已绑定原数据，未启动。确认其他写入者仍已退出，再执行 start。")
+		} else {
+			fmt.Fprintln(o.text, "冷备与原数据一致，未写入。请独立核实原版本和停写状态。")
+		}
+		return nil
+	}
 	if op == "migrate" || op == "restore" || op == "verify" {
 		f.StringVar(&t.From, "from", "", "来源绝对路径")
 	}

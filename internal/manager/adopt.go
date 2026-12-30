@@ -51,7 +51,7 @@ func (t Transfer) Adopt(ctx context.Context, w io.Writer) error {
 		return err
 	}
 	dst := src
-	dst.Schema = 2
+	dst.Schema = instance.LegacyAdoption
 	dst.Root = root
 	dst.LegacyRoot = src.Root
 	dst.Node, err = filepath.EvalSymlinks(t.Node)
@@ -124,7 +124,7 @@ func (t Transfer) Adopt(ctx context.Context, w io.Writer) error {
 
 // Detach 归档本轮归属文件。仅撤回外部数据管理权，不启动旧实例或还原用户数据。
 func Detach(ctx context.Context, c instance.Config, apply bool) (result error) {
-	if c.Schema != 2 {
+	if !c.Adopted() {
 		return errors.New("仅可撤回显式接管的实例")
 	}
 	if err := c.CheckLayout(); err != nil {
@@ -149,8 +149,10 @@ func Detach(ctx context.Context, c instance.Config, apply bool) (result error) {
 	if err := c.CheckLayout(); err != nil {
 		return err
 	}
-	if _, err := os.Lstat(filepath.Join(c.LegacyRoot, "run", "process.json")); !errors.Is(err, os.ErrNotExist) {
-		return errors.New("原实例存在运行记录或无法核实")
+	if c.Schema == instance.LegacyAdoption {
+		if _, err := os.Lstat(filepath.Join(c.LegacyRoot, "run", "process.json")); !errors.Is(err, os.ErrNotExist) {
+			return errors.New("原实例存在运行记录或无法核实")
+		}
 	}
 	archive := filepath.Join(c.Root, "detached-owner.json")
 	if _, err := os.Lstat(archive); !errors.Is(err, os.ErrNotExist) {
