@@ -9,7 +9,7 @@
 - Legacy Bash: the generated launcher or `bin/dsh-web-cli` from its original checkout. Its default manager root is `~/.local/share/dsh-web-cli`. The generated launcher may remember a custom `DSH_WEB_DSH_HOME` and `DSH_WEB_PROFILE`. Use that launcher and the original environment to check `doctor` and `status --json`. Old logs may contain credentials. Do not rely on legacy autostart or runtime rollback as data recovery.
 - Desktop or another CLI: continue to use that application. Never run two writers on the same data.
 - Early Go snapshots: stop with the original binary. Earlier builds may lack the data ownership record and use a different control protocol. Do not synthesize the missing file or replace the running binary.
-- Current Go manual preview: the default root is `~/.local/share/dsh-web-cli-go`. Follow the [quick start](README.en.md) in a fresh terminal, using an unused port and separate, new directories. The new instance will not contain your old sessions.
+- Go v0.1.0: use the original manager root and check `data.mode` in `doctor --json`. An `isolated` instance may qualify for offline backup and side-by-side upgrade. An `adopted` instance uses external data and cannot use ordinary `backup` or `upgrade`. To try a separate copy, follow the [quick start](README.en.md) with new directories and an unused port. Your old sessions will not appear there.
 
 ## Why not just switch versions?
 

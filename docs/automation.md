@@ -2,15 +2,64 @@
 
 v0.1.0 · JSON 契约 1 · [操作手册](go-preview.md) · [维护手册](maintenance.md)
 
-## 从只读命令开始
+## Agent 快速安装
 
-用可信二进制的绝对路径和参数数组启动进程，不经 Shell 拼接来自模型的参数。只选择用户已经确认的 `DSH_WEB_HOME`。不要扫描其他用户目录，也不要给 Agent 传入完整的登录环境、浏览器 Cookie 或模型密钥。
+**目标：本机单用户、全新独立实例、手动启停。** 只负责将 Web 登录入口启动到可用状态。需要保留 DSH 数据、已有旧启动器或不清楚目标时，停止新装，转到[已有实例](reusing-existing-home.md)。只做巡检时跳到[只读查询](#只读查询)。
+
+### 1. 只读检查，先给用户方案
+
+- 仅检查用户指定的目标和当前命令入口，不扫描其他目录。支持 macOS / Linux 的 arm64、amd64；要求可信的 Node.js `^24.22.3 || >=26.13.1` 和 npm。缺依赖就报告，不自动安装全局软件。
+- 计划使用 `~/dsh-web-cli-0.1.0` 存程序、`~/.local/share/dsh-web-cli-go` 存实例、其下的 `dsh-home` 存数据，端口 `18788`。用绝对路径核对是否已存在、是否有别名和配置覆盖。目标已占用、已有未确认入口或端口冲突时先停下，不改路径绕过。
+- 说明将从 [v0.1.0 Release](https://github.com/shkey/dsh-web-cli/releases/tag/v0.1.0) 下载未签名的管理器、写入上述目录和缓存、通过 npm 安装 `@deepseek-ai/dsh@0.3.0-rc.5`、启动后台进程。**等用户明确授权下载、安装和启动。** 不注册系统服务，不请求模型。
+
+### 2. 获取 CLI，再预检同一组参数
+
+按[终端下载](go-preview.md#终端下载)选择平台归档，核对可信来源、同名 SHA-256 和文件清单，解压到新的程序目录。不得执行远程脚本。已有可信二进制时核对路径和版本，不覆盖。以下是命令示意；自动化用绝对路径和参数数组，逐条解析结果。不拼接 Shell，不继承完整环境、Cookie、密钥或旧的 `DSH_WEB_*` 覆盖。每次调用都显式传入相同的 HOME、可信 PATH、管理根和端口。
 
 ```bash
-dsh-web-cli help --json
-dsh-web-cli help status --json
-dsh-web-cli status --json
-dsh-web-cli doctor --json
+CLI="$HOME/dsh-web-cli-0.1.0/dsh-web-cli"
+export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli-go"
+export DSH_WEB_PORT=18788
+"$CLI" help --json
+"$CLI" doctor --json
+```
+
+每一步要求 stdout 恰好一个 JSON 对象，`schema_version == 1`，`command` 匹配，进程退出码与 `exit_code` 一致且为 0，`ok == true`。不满足就停止，按[错误码](#输出和退出码)处理。还要检查：
+
+| 命令 | 继续条件 |
+| --- | --- |
+| `help` | `data.version` 为 `0.1.0`，`data.commit` 为 `b0ee54b`，平台匹配，命令目录中 `install` 支持 JSON 且 `effect` 为 `write` |
+| `doctor` | `data.mode == "fresh"`、`data.installed == false`、`data.issues` 为空数组、`data.port` 与计划一致 |
+
+**不能用 `status.state == "stopped"` 判断是否需要安装。** 未安装与已停止都可能返回这个值。`doctor` 报 `isolated` 或 `adopted` 时已存在实例，只读查询，不重装、不擅自启动。
+
+### 3. 经授权后安装一次
+
+`install` 没有 `--dry-run` 或 `--apply`，运行即写入并启动。npm 阶段可能耗时 10 分钟，另给启动和校验留出余量。
+
+```bash
+"$CLI" install --no-autostart --json
+```
+
+检查 `data.state == "web_ready"`、`data.port == 18788` 和 `data.version == "0.3.0-rc.5"`。失败、超时或输出残缺时，保留目录，只读复查；不要重试写操作。
+
+### 4. 验证并交给用户
+
+```bash
+"$CLI" status --json --stable-for 15s
+```
+
+检查**顶层** `state == "web_ready"`、`web_ready == true`、`running == true`、`port == 18788`、`reason_codes` 为空数组，`installed_version` 和 `running_version` 均为 `0.3.0-rc.5`。`ready: null` 表示业务功能未验证。报告 CLI 和 DSH 版本、端口及检查结果；让用户在自己的终端进入程序目录运行 `./dsh-web-cli url`。**Agent 不执行 `url` 或 `url --raw`，不索取链接。**
+
+## 只读查询
+
+已安装实例使用它原来的管理根与环境，不套用新装端口。以下示例假定 `CLI` 已指向用户确认过的可信二进制。
+
+```bash
+"$CLI" help --json
+"$CLI" help status --json
+"$CLI" status --json
+"$CLI" doctor --json
 ```
 
 `help --json` 不读取实例。`data.groups[].commands[]` 包含 `name`、`summary`、`usage`、`effect`、`json` 和可选 `hint`。这些信息描述二进制的命令集，不表示当前实例、版本或平台一定允许执行。不要将帮助文本作为授权。
@@ -52,14 +101,19 @@ dsh-web-cli doctor --json
 
 ## 最小只读示例
 
-以下 Python 仅是调用方示例，不是管理器运行依赖。示例不会获取登录链接、安装或重启服务。`--stable-for 15s` 适合带插件实例，给进程超时预留额外 45 秒及调度余量。
+以下 Python 仅是调用方示例，不是管理器运行依赖。示例使用上面新装的路径，只查状态。若目标不同，先核对并替换路径。`--stable-for 15s` 可能额外等待 45 秒，调用方还要预留调度时间。
 
 ```python
 import json
+from pathlib import Path
 import subprocess
 
+home = Path.home()
+cli = home / "dsh-web-cli-0.1.0/dsh-web-cli"
+root = home / ".local/share/dsh-web-cli-go"
 p = subprocess.run(
-    ["dsh-web-cli", "status", "--json", "--stable-for", "15s"],
+    [str(cli), "status", "--json", "--stable-for", "15s"],
+    env={"HOME": str(home), "DSH_WEB_HOME": str(root), "PATH": "/usr/bin:/bin"},
     capture_output=True, text=True, timeout=75, check=False,
 )
 try:
@@ -69,11 +123,12 @@ except ValueError:
 if (not isinstance(result, dict) or result.get("schema_version") != 1
         or result.get("command") != "status" or result.get("exit_code") != p.returncode):
     raise SystemExit("unverified response")
-if p.returncode == 0 and result.get("ok") is True and result.get("state") == "web_ready":
+if (p.returncode == 0 and result.get("ok") is True
+        and result.get("state") == "web_ready" and result.get("web_ready") is True
+        and result.get("running") is True and result.get("reason_codes") == []):
     print("web_ready")
 else:
-    print(result.get("error", {}).get("code", "unknown"))
-    raise SystemExit(1)
+    raise SystemExit("Web readiness not confirmed; do not retry writes")
 ```
 
 ## 常见问题与参考

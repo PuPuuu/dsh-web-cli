@@ -2,6 +2,12 @@
 
 适用于本仓库 · Go 版与旧 Bash 入口并存 · 2026-12-30
 
+## 先分清任务
+
+- **用户要安装或巡检**：从 [Agent 快速安装](docs/automation.md#agent-快速安装)或[只读查询](docs/automation.md#只读查询)开始，不需要先读源码或发布流程。确认目标后再操作。`status` 显示 `stopped` 不等于未安装；用 `doctor --json` 区分 `fresh`、`isolated` 和 `adopted`。仅由用户本人获取登录链接。
+- **用户要跟进 DSH 版本**：先[查询版本](docs/go-preview.md#跟进官方版本)。查到版本不等于获准升级；外部数据接管实例不走普通升级流程。
+- **开发和测试**：遵循下文的仓库约定，不在用户实例上验证修改。
+
 ## 范围与入口
 
 - 先读 [README](README.md)、[用户操作手册](docs/go-preview.md) 和 [安全边界](docs/security.md)。只管理官方 npm 包的本机实例，不复制上游 UI、模型逻辑或用户配置。

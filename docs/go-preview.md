@@ -2,43 +2,84 @@
 
 2026-12-30 · 本机单用户，默认手动启停 · [English](#english) · [源码与打包](../CONTRIBUTING.md) · [已有数据请先读这里](reusing-existing-home.md)
 
-## 1. 准备
+[获取程序](#1-获取程序) · [安装与登录](#2-首次安装与登录) · [日常管理](#3-日常管理) · [配置](#4-配置版本与多实例) · [版本与升级](#跟进官方版本) · [状态](#5-状态与退出码) · [排障](#常见问题faq) · [Agent](automation.md)
 
-只用全新的私有目录。不要复用 `~/.dsh`、旧脚本目录或早期快照。若之前设置过 `DSH_WEB_*`，请在干净终端操作。不要用 sudo。管理器是独立的二进制文件，官方 DSH 另装；请保留足够的磁盘空间用于 npm 缓存及运行副本。
+## 1. 获取程序
 
-安装要求 Node.js `^24.22.3 || >=26.13.1`（不含 25.x）和 npm。检查当前终端解析出的版本：
+**三选一**：[浏览器下载](../README.md#1-下载并校验)、[终端下载](#终端下载)或[源码构建](#源码构建)。已经拿到程序就直接去第 2 节。程序目录只放 CLI 和许可文件，不是保存会话的管理目录。
+
+使用当前用户的干净终端，勿用 sudo。检查 Node.js（`^24.22.3 || >=26.13.1`，不含 25.x）和 npm。预留 npm 缓存与 DSH 运行包所需的空间。
 
 ```bash
 node --version
 npm --version
 ```
 
-下载可信发行包或快照后，先核对对应归档的 SHA-256，再在新的空目录解压。若只有一个包，下面第一条命令算出摘要后与清单中**同名**条目逐字对照；不要对缺少其他三个包的目录执行整份清单校验。将示例中的文件名改为本机实际归档，确认无误再解包。
+### 终端下载
+
+下面的 Bash 示例只下载 [v0.1.0](https://github.com/shkey/dsh-web-cli/releases/tag/v0.1.0)，不会启动 DSH。使用可信的 `curl`、`tar`、`awk` 和 `shasum` 或 `sha256sum`。在原生终端执行，确认系统架构，保留下载目录以便核查。摘要用于检查完整性，不能代替来源验证、签名或公证。
 
 ```bash
-shasum -a 256 /path/to/archive.tar.gz
-tar -tzf /path/to/archive.tar.gz
-tar -xzf /path/to/archive.tar.gz
-./dsh-web-cli --version
+(
+  set -eu
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) platform=darwin_arm64 ;;
+    Darwin-x86_64) platform=darwin_amd64 ;;
+    Linux-aarch64|Linux-arm64) platform=linux_arm64 ;;
+    Linux-x86_64) platform=linux_amd64 ;;
+    *) printf 'Unsupported platform\n' >&2; exit 1 ;;
+  esac
+  base=https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0
+  file="dsh-web-cli_0.1.0_${platform}.tar.gz"
+  dest="$HOME/dsh-web-cli-0.1.0"
+  tmp=$(mktemp -d "$HOME/dsh-download.XXXXXXXX")
+  printf 'Download: %s\n' "$tmp"
+  cd "$tmp"
+  for name in checksums.txt "$file"; do
+    curl -qfsSL --proto '=https' --proto-redir '=https' -o "$name" "$base/$name"
+  done
+  expected=$(awk -v f="$file" '$2 == f && NF == 2 {print $1}' checksums.txt)
+  if command -v sha256sum >/dev/null; then
+    actual=$(sha256sum "$file")
+  else
+    actual=$(shasum -a 256 "$file")
+  fi
+  [ "${actual%% *}" = "$expected" ] || { printf 'SHA-256 mismatch\n' >&2; exit 1; }
+  tar -tzf "$file" > contents.txt
+  [ "$(LC_ALL=C sort contents.txt)" = "$(printf 'LICENSE\nNOTICE\ndsh-web-cli')" ] || exit 1
+  mkdir -m 700 "$dest"
+  tar -xzf "$file" -C "$dest"
+  "$dest/dsh-web-cli" --version
+)
 ```
 
-归档应仅含 `LICENSE`、`NOTICE` 和 `dsh-web-cli`。摘要只能检查完整性，不代替签名或来源验证。若系统阻止未签名程序，不要关闭安全检查，可改用 [README 的源码构建方式](../README.md)。
+预期显示 `0.1.0 b0ee54b`。如果目标已存在，不覆盖；核对原程序和实例。系统阻止运行时不要关闭安全检查。
+
+### 源码构建
+
+在可信的仓库根目录用 Go 1.25+ 构建。下面使用和发行包相同的目录名，两种方式不要重复执行。直接构建显示 `dev unknown`，不等同于已发布的二进制。
+
+```bash
+mkdir -m 700 "$HOME/dsh-web-cli-0.1.0" &&
+  go build -trimpath -o "$HOME/dsh-web-cli-0.1.0/dsh-web-cli" ./cmd/dsh-web-cli &&
+  "$HOME/dsh-web-cli-0.1.0/dsh-web-cli" --version
+```
 
 ## 2. 首次安装与登录
 
-`doctor` 与 `install` 必须检查同一个端口。示例用 18788，避免默认的 7788 已被占用。使用绝对路径，优先让管理器创建目录；已有空目录须归当前用户且权限为 0700。
+下列操作只适合**全新实例**。不要复用 `~/.dsh`、旧脚本目录或早期快照。先确认没有遗留的 `DSH_WEB_*` 覆盖。默认由程序创建 `~/.local/share/dsh-web-cli-go`；若自行创建，必须为空、归当前用户且权限为 0700。`doctor` 与 `install` 使用同一个端口，这里选 18788 而非默认的 7788。
 
 ```bash
-export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli-go"
-export DSH_WEB_PORT=18788
-./dsh-web-cli doctor && ./dsh-web-cli install --no-autostart
+cd "$HOME/dsh-web-cli-0.1.0" &&
+  export DSH_WEB_PORT=18788 &&
+  ./dsh-web-cli doctor &&
+  ./dsh-web-cli install --no-autostart
 ```
 
 预检会短暂尝试绑定端口，不会启动 Host。安装使用独立 npm 前缀，禁用安装脚本，不改全局包。`--no-autostart` 指不注册登录自启，不是只装不启动。npm 阶段最长约 10 分钟。成功后：
 
 ```bash
-./dsh-web-cli status --json
-./dsh-web-cli url
+./dsh-web-cli status --stable-for 15s && ./dsh-web-cli url
 ```
 
 在个人浏览器打开返回的完整登录链接。直接访问根地址看到 401 并不表示安装失败。登录后在官方 Models 页面配置账户或模型提供方。链接等同于凭据，不能发给别人、录屏或粘贴到 Issue。页面可访问不代表模型路由、费用、会话或插件已经验证。
@@ -56,14 +97,18 @@ export DSH_WEB_PORT=18788
 新终端中使用同一程序和管理根。默认根无需再导出；非默认根需每次指定。安装后端口、数据目录、profile 和版本已固定。程序不生成全局启动器。
 
 ```bash
-./dsh-web-cli help
-./dsh-web-cli version
-./dsh-web-cli profile
-./dsh-web-cli logs 20
-./dsh-web-cli restart
-./dsh-web-cli stop
-./dsh-web-cli start
+cd "$HOME/dsh-web-cli-0.1.0" && ./dsh-web-cli status
 ```
+
+按需选择一条命令。`stop` 和 `restart` 会中断当前连接和运行中的任务。
+
+| 目的 | 命令 |
+| --- | --- |
+| 查命令、版本、配置位置 | `./dsh-web-cli help`、`./dsh-web-cli version`、`./dsh-web-cli profile` |
+| 查看最近 20 条管理事件 | `./dsh-web-cli logs 20` |
+| 启动已停止的实例 | `./dsh-web-cli start` |
+| 停止手动实例 | `./dsh-web-cli stop` |
+| 重启并更换登录链接 | `./dsh-web-cli restart` |
 
 - `start` 后台启动，Web 正常时重复调用不再创建 Host。`run` 是前台监管，先停止后台实例再使用，退出用 Ctrl-C。
 - `stop` 只请求本次 Host 优雅退出，等待约 30 秒，不自动强杀。已安装但停止的实例再次停止也成功。`restart` 会中断当前页面，重新执行 `url` 获取本轮链接。
@@ -85,12 +130,26 @@ export DSH_WEB_PORT=18788
 | `DSH_WEB_REGISTRY` | 默认 `https://registry.npmjs.org`，另允许 `https://registry.npmmirror.com`，使用镜像前自行核实信任关系 |
 | `DSH_WEB_AUTOUPDATE` | 安装时仅允许未设置、空值或 `0`。旧版 Python、服务标签配置不用于 Go 版 |
 
-只读查询，不升级。已知版本按验证列表比较；未知版本既不推断新旧也不放行安装。
+### 跟进官方版本
+
+**CLI 和 DSH 是两套版本。** `--version` 显示管理器本身，`version` 还会列出磁盘上和实际运行中的 DSH。替换 CLI 不会升级 DSH，也不会热更新运行中的监管进程。
 
 ```bash
+./dsh-web-cli version
 ./dsh-web-cli check
-DSH_WEB_CHANNEL=next ./dsh-web-cli check
+DSH_WEB_CHANNEL=latest ./dsh-web-cli check --json
 ```
+
+前两条只查本机。最后一条访问所选 npm registry，查询 `latest`，不安装。也可以把 `latest` 换成 `next` 或 `alpha`。**默认 `stable` 是本项目固定版本，不是 npm 的 `latest`。**
+
+| 查询结果 | 如何判断 |
+| --- | --- |
+| `data.target` | 本次查询的目标版本。移动标签会变，不把它当成固定升级参数 |
+| `data.supported: false` | 该 CLI 还没有验证这个版本。即使命令退出 0，也不能安装；等待支持它的管理器版本 |
+| `data.target_newer: true` | 目标在验证列表中高于已装版本。仍需检查实例类型和数据兼容性 |
+| `data.adopted: true` | 正在接管外部数据，不走普通 `backup` 或 `upgrade`，先看[交接说明](reusing-existing-home.md) |
+
+例如，v0.1.0 管理的独立 `web` 实例可以从 `0.3.0-rc.5` 评估升级到 `0.4.0-rc.2`。先确认停机窗口、退出系统托管并停写，再按[旁路升级与撤回](maintenance.md#3-旁路升级与撤回)做预检。执行时会先备份，再创建新副本；你决定何时切换。未知版本不判断新旧，不要靠修改 `instance.json` 或全局 npm 安装来绕过检查。
 
 要另试 0.4，在子 Shell 中使用**另一套空目录和端口**，退出后不会切换原终端的管理根。以下示例试完即停。
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" width="1000" height="340" viewBox="0 0 1000 340">
+  <title id="t">DSH 空闲内存对比 · Idle process-tree RSS in MiB</title>
+  <desc id="d">macOS arm64，DSH 0.3.0-rc.5，CLI 0.1.0。三轮空白配置测试的进程树 RSS 中位数：桌面 App 507.3 MiB，CLI 加独立 Chrome 单页 662.4 MiB，CLI 仅后台 156.5 MiB。最后一项不含界面。RSS 可能重复计算共享内存。</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #17243b; font-size: 21px; }
+      .title { font-size: 26px; font-weight: 700; }
+      .meta, .axis { fill: #475569; font-size: 18px; }
+      .value { font-weight: 700; font-variant-numeric: tabular-nums; }
+      .bar { fill: #2563eb; }
+      .grid { stroke: #d2dbe7; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect width="1000" height="340" fill="#fff"/>
+  <text x="32" y="42" class="title">Idle memory · RSS (MiB)</text>
+  <text x="968" y="41" class="meta" text-anchor="end">macOS arm64 · DSH 0.3.0-rc.5 · CLI 0.1.0</text>
+  <path class="grid" d="M268 72V245 M422 72V245 M576 72V245 M730 72V245 M884 72V245"/>
+  <text x="32" y="109">Desktop App</text>
+  <rect x="268" y="84" width="390.62" height="34" class="bar"/>
+  <text x="672" y="109" class="value">507.3</text>
+  <text x="32" y="168">CLI + Chrome (1 tab)</text>
+  <rect x="268" y="143" width="510.05" height="34" class="bar"/>
+  <text x="792" y="168" class="value">662.4</text>
+  <text x="32" y="227">CLI only (no UI)</text>
+  <rect x="268" y="202" width="120.51" height="34" class="bar"/>
+  <text x="402" y="227" class="value">156.5</text>
+  <g text-anchor="middle">
+    <text class="axis" x="268" y="269">0</text>
+    <text class="axis" x="422" y="269">200</text>
+    <text class="axis" x="576" y="269">400</text>
+    <text class="axis" x="730" y="269">600</text>
+    <text class="axis" x="884" y="269">800</text>
+  </g>
+  <text x="32" y="316" class="meta">Median of 3 runs · Empty profiles · Full process trees · RSS can count shared pages more than once.</text>
+</svg>

@@ -1,84 +1,106 @@
 # dsh-web-cli
 
-在浏览器中使用官方 DeepSeek Harness（DSH），无需启动桌面客户端。这个非官方管理器负责安装独立的 npm 副本、监管本机 Host、获取登录链接和诊断运行状态，不提供模型服务、密钥或额度。
+**在浏览器里使用 DeepSeek Harness（DSH），不用启动桌面客户端。** 这个非官方命令行工具帮你在本机安装、启动和停止官方 DSH。网页和模型配置由 DSH 提供，账户或 API 密钥需要自备。
 
-[English](docs/README.en.md) · [用户操作手册](docs/go-preview.md) · [已有实例](docs/reusing-existing-home.md) · [维护手册](docs/maintenance.md) · [更新记录](CHANGELOG.md) · [安全](docs/security.md) · [设计](docs/design.md) · [贡献](CONTRIBUTING.md)
+[English](docs/README.en.md) · [首次安装](#第一次安装) · [已有实例](docs/reusing-existing-home.md) · [交给 AI Agent 安装](#交给-ai-agent-安装) · [升级 DSH](#能跟进官方-dsh-的新版本吗) · [内存实测](#内存实测)
 
-## 先选入口
+**为什么做这个工具？** 如果你平时就在浏览器里工作，用 DSH 时多开一个标签页就够了。关掉页面，后台可以继续运行；不再需要时，用一条命令停掉。脚本和 Agent 也能直接查状态。
 
-- **新建独立实例**：使用 Go 单二进制版。管理器是一个二进制文件，不依赖本仓库脚本、Python、curl、lsof 或 Git。首次安装官方 DSH 仍需 npm 和 Node.js（`^24.22.3 || >=26.13.1`），以后启动仍需该 Node。
-- **已有会话、插件或安装**：继续使用原入口和原版本。`./bin/dsh-web-cli` 是旧 Bash 脚本，不是下文的 Go 文件。两者不能同时读写相同数据。旧外部 profile 可在停机冷备后按维护手册显式交接管理权。不要用新装、切换版本或重新生成启动项代替迁移。
+## 第一次安装
 
-## 快速开始（v0.1.0）
+适用于 macOS 和 Linux 单用户环境。需要 npm 和 Node.js **24.22.3 至 24.x** 或 **26.13.1 及以上**，不支持 25.x。下载发行包无需 Go，也不用克隆仓库。
 
-从 [GitHub Releases](https://github.com/shkey/dsh-web-cli/releases) 选择本机归档和 `checksums.txt`。macOS 用 `darwin`，Apple Silicon 用 `arm64`，Intel 或 x86-64 用 `amd64`。按[校验步骤](docs/go-preview.md)核实来源和摘要，在空目录解包。制品未签名、未公证；不要关闭系统安全检查。
+> **想保留原来的会话或插件？** 新装会创建独立实例，不会导入旧数据。请先看[已有实例怎么处理](docs/reusing-existing-home.md)，不要把新目录指向 `~/.dsh`。
 
-如果选择从源码构建，在仓库根目录用 Go 1.25+ 执行以下命令。已下载归档的用户可跳过构建。不要覆盖正在使用的二进制。
+### 1. 下载并校验
+
+按系统和芯片选**一个**压缩包，和 [checksums.txt](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/checksums.txt) 放进同一个新目录。也可以[用终端下载并自动校验](docs/go-preview.md#终端下载)或[从源码构建](docs/go-preview.md#源码构建)。
+
+| 系统 | ARM64 | x86-64 |
+| --- | --- | --- |
+| macOS | [Apple Silicon（M 系列）](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/dsh-web-cli_0.1.0_darwin_arm64.tar.gz) | [Intel](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/dsh-web-cli_0.1.0_darwin_amd64.tar.gz) |
+| Linux | [arm64 / aarch64](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/dsh-web-cli_0.1.0_linux_arm64.tar.gz) | [amd64 / x86_64](https://github.com/shkey/dsh-web-cli/releases/download/v0.1.0/dsh-web-cli_0.1.0_linux_amd64.tar.gz) |
+
+在下载目录打开终端，计算 SHA-256（Linux 没有 `shasum` 时改用 `sha256sum`，去掉 `-a 256`）。
 
 ```bash
-go build -trimpath -o ./dsh-web-cli ./cmd/dsh-web-cli
-./dsh-web-cli --version
+shasum -a 256 dsh-web-cli_0.1.0_*.tar.gz
 ```
 
-在干净终端中选择**不存在的目录**和空闲端口。下面用 18788，避免与旧实例默认的 7788 冲突。预检失败先看提示，不要继续安装。
+与清单里**同名文件**的摘要完全一致后，再解压到新目录。发行包未签名、未公证，请核实来源，不要关闭系统安全检查。
 
 ```bash
-export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli-go"
-export DSH_WEB_PORT=18788
-./dsh-web-cli doctor && ./dsh-web-cli install --no-autostart
+mkdir -m 700 "$HOME/dsh-web-cli-0.1.0" &&
+  tar -xzf dsh-web-cli_0.1.0_*.tar.gz -C "$HOME/dsh-web-cli-0.1.0"
 ```
 
-安装成功会立即启动，但不注册系统服务。确认状态后，在自己的浏览器中打开最后一条命令返回的链接，在上游 Models 页面配置账户或提供方。**链接等同登录凭据，不要分享或写进日志。**
+### 2. 安装并启动 DSH
+
+在没有设置过 `DSH_WEB_*` 的终端执行。示例使用空闲端口 `18788`，默认管理目录 `~/.local/share/dsh-web-cli-go` 应尚不存在。预检失败就停下，查看[常见问题](docs/go-preview.md#常见问题faq)。
 
 ```bash
-./dsh-web-cli status --json
+cd "$HOME/dsh-web-cli-0.1.0" &&
+  export DSH_WEB_PORT=18788 &&
+  ./dsh-web-cli doctor &&
+  ./dsh-web-cli install --no-autostart
+```
+
+安装会通过 npm 下载官方 DSH（默认 `0.3.0-rc.5`），然后在后台启动。`--no-autostart` 表示不注册系统登录自启。看到 **Web 已就绪** 后，不用再运行 `start`。
+
+### 3. 打开网页
+
+仅在自己的终端执行，复制完整链接到本机浏览器。**链接就是登录凭据，不要发给他人或 Agent。**
+
+```bash
 ./dsh-web-cli url
 ```
 
-新终端使用同一管理目录。端口、数据目录、版本和 Node 路径已保存。这里只监听 `127.0.0.1`，不代表 DSH 离线运行。
+登录后，在 **Models** 页面配置模型提供方。直接访问 `127.0.0.1:18788` 返回 `401` 时，请使用上面的完整链接。服务只监听本机，但模型请求和插件仍可能联网。
+
+## 日常使用
+
+新开终端后回到 `~/dsh-web-cli-0.1.0`，按需选一条。端口已保存，不用重新安装。
+
+| 我想…… | 命令 |
+| --- | --- |
+| 查看是否在运行 | `./dsh-web-cli status` |
+| 重新获取登录链接 | `./dsh-web-cli url` |
+| 停止实例，保留数据 | `./dsh-web-cli stop` |
+| 启动已停止的实例 | `./dsh-web-cli start` |
+| 排查启动失败 | `./dsh-web-cli doctor` |
+
+## 能跟进官方 DSH 的新版本吗？
+
+**可以查新版，验证过的版本可以手动升级。** 不会在后台自动更新。下面两条命令分别查看本机版本和 npm 的 `latest`，都不改安装：
 
 ```bash
-./dsh-web-cli logs 20
-./dsh-web-cli restart
-./dsh-web-cli stop
-./dsh-web-cli start
+./dsh-web-cli version
+DSH_WEB_CHANNEL=latest ./dsh-web-cli check
 ```
 
-## 查帮助与自动化
+CLI `v0.1.0` 默认安装 DSH `0.3.0-rc.5`，也支持 `0.4.0-rc.1` 和 `0.4.0-rc.2`。查到更高版本不等于能直接装。独立实例可停机备份后[升级到新目录](docs/maintenance.md#3-旁路升级与撤回)，保留原实例；接管了外部数据的实例不适用。[如何判断能否升级](docs/go-preview.md#跟进官方版本)
 
-```bash
-./dsh-web-cli help
-./dsh-web-cli help migrate
-./dsh-web-cli status --help
+## 交给 AI Agent 安装
+
+把下面这段话发给能操作本机终端的 Agent。登录和模型配置留给自己。
+
+```text
+请按 https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md 为我新装 v0.1.0。
+先只读检查系统、Node、npm、目录和端口，说明下载来源、写入位置和启动影响，等我确认。
+如有旧实例或检查失败，停下来告诉我。不要迁移、覆盖、启用自启或获取登录链接。
+完成后报告版本、端口和连续 15 秒的 Web 检查结果，告诉我如何自行登录。
 ```
 
-脚本与 AI Agent 使用 [JSON 调用指南](docs/automation.md)。先发现命令，再检查同一实例的持续就绪状态。不要将登录 URL 交给 Agent。
+## 内存实测
 
-```bash
-./dsh-web-cli help --json
-./dsh-web-cli status --json --stable-for 15s
-./dsh-web-cli doctor --json
-```
+![空闲进程树 RSS：桌面 App 507.3 MiB，CLI 加独立 Chrome 662.4 MiB，CLI 后台 156.5 MiB](docs/diagrams/02-idle-memory.svg)
 
-## 已有数据和维护
+**专门开一个 Chrome 并不比桌面版省内存。** 在同一台 M1 Mac 上运行 DSH `0.3.0-rc.5`，三轮空闲测试的进程树 RSS 中位数分别为：桌面 App **507.3 MiB**、CLI 加独立 Chrome 单页 **662.4 MiB**、CLI 仅后台 **156.5 MiB**（含 Node）。RSS 可能重复计算共享内存；这次没有测已有浏览器多开一个标签页的增量。[测试方法与各轮结果](docs/memory.md)
 
-先看[迁移、备份、恢复与托管](docs/maintenance.md)。维护命令默认不执行写入，须明确选择 `--dry-run` 或 `--apply`。以下只预检已停机的 Go 实例，不是安装或迁移命令。
+## 更多文档
 
-```bash
-./dsh-web-cli backup --dest "$HOME/dsh-snapshot-01" --dry-run
-```
+- **使用和排障**：[用户手册](docs/go-preview.md) · [迁移、备份与恢复](docs/maintenance.md) · [安全与隐私](docs/security.md)
+- **自动化**：[Agent 安装步骤与 JSON 契约](docs/automation.md)
+- **开发和维护**：[设计与平台支持](docs/design.md) · [参与开发](CONTRIBUTING.md) · [交接与发布 SOP](docs/go-handoff-sop.md) · [历史验证记录](docs/validation.md) · [更新记录](CHANGELOG.md)
 
-备份含凭据，不要上传。系统托管先注销，旧实例先核实写入者。恢复和升级都创建新目录，不覆盖原安装，也不自动合并新增会话。
-
-## 范围与常见问题
-
-- 默认 DSH 是项目固定的 `0.3.0-rc.5`，并非 npm 的移动标签。全新实例或符合升级条件的新副本可选 `0.4.0-rc.1` 或 `0.4.0-rc.2`。不要用旧程序打开新版写过的数据。
-- `web_ready` 仅代表本轮 Web 登录入口有响应；`ready: null` 表示工作区和会话未独立验证。详见[状态、退出码及故障排查](docs/go-preview.md)。
-- Go 版新增同版本旁路迁移、离线目录快照、恢复到新目录、旁路升级、残留状态隔离及可选私有 Node。用户级登录自启为实验功能；无原地回灌、无人值守更新或 Windows 正式发行包。GoReleaser 本地快照目标为 macOS 和 Linux 的 arm64、amd64。构建目标不等于实机支持，见[验证范围](docs/design.md)、[开发快照记录](docs/validation.md)及[迁移、回退与首版发布 SOP](docs/go-handoff-sop.md)。
-- 一个活跃实例包含 Go 监管进程与 Node Host，浏览器和插件另计。没有固定内存节省承诺。
-
-## 参考与许可
-
-[上游 DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [官方 npm 包](https://www.npmjs.com/package/@deepseek-ai/dsh) · [问题报告](.github/ISSUE_TEMPLATE/bug_report.yml) · [安全报告](.github/SECURITY.md)
-
-本项目使用 [MIT License](LICENSE)。上游代码、商标和第三方插件各自保留原有归属，见 [NOTICE](NOTICE)。本项目不分发桌面客户端、DSH、Node 或个人配置。
+[上游项目](https://github.com/deepseek-ai/deepseek-harness) · [官方 npm 包](https://www.npmjs.com/package/@deepseek-ai/dsh) · [报告问题](.github/ISSUE_TEMPLATE/bug_report.yml) · [私密报告漏洞](.github/SECURITY.md) · [MIT 许可](LICENSE) · [第三方归属](NOTICE)

@@ -11,7 +11,8 @@
 | Bash | 仓库 `bin/dsh-web-cli` 或旧安装生成的启动器，默认根 `~/.local/share/dsh-web-cli` | 保持原启动器和源码检出路径有效；不要覆盖原 runtime |
 | 桌面或其他 CLI | 可能共享 `~/.dsh`、独立 profile 或插件 | 继续由原软件管理，不能同时写同一数据根 |
 | 早期 Go 快照 | 曾使用不同默认根、控制协议或没有归属文件 | 保留原程序；用原程序停止。不要直接替换二进制或补写归属文件 |
-| 当前 Go 版 | 根下有 `instance.json`，数据根有 `.dsh-web-cli-owner.json` | 可进行受控备份、旁路升级和恢复 |
+| Go 独立实例 | `doctor --json` 的 `data.mode` 为 `isolated` | 使用原管理根；符合条件时可做停机备份、旁路升级和恢复 |
+| Go 外部数据接管 | `doctor --json` 的 `data.mode` 为 `adopted` | 保留原版本和数据路径，不支持普通 `backup` 或 `upgrade` |
 
 旧 Bash 启动器保存了安装时的配置。请在原终端、原环境下用**实际启动器**查询。例如仅在使用旧默认安装路径时：
 
