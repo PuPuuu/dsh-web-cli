@@ -1,0 +1,137 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"unicode"
+
+	"github.com/shkey/dsh-web-cli/internal/manager"
+)
+
+func jsonCall(t *testing.T, code int, args ...string) map[string]any {
+	t.Helper()
+	var out, diagnostic bytes.Buffer
+	err := invoke(t.Context(), args, &out, &diagnostic)
+	if exitCode(err) != code || diagnostic.Len() != 0 || bytes.Count(out.Bytes(), []byte("\n")) != 1 || bytes.Contains(out.Bytes(), []byte("?token=")) || bytes.Contains(out.Bytes(), []byte("TEST_ONLY_")) {
+		t.Fatalf("%s 输出契约不匹配：exit=%d, stderr=%d", args[0], exitCode(err), diagnostic.Len())
+	}
+	var doc map[string]any
+	if json.Unmarshal(out.Bytes(), &doc) != nil || doc["schema_version"] != float64(1) || doc["exit_code"] != float64(code) || doc["ok"] != (code == 0) || doc["command"] == nil {
+		t.Fatalf("%s 结果结构不匹配", args[0])
+	}
+	if code != 0 {
+		e, ok := doc["error"].(map[string]any)
+		if !ok || e["code"] == nil || e["message"] == nil {
+			t.Fatal("缺少稳定错误码")
+		}
+	}
+	return doc
+}
+
+func TestHelpMatchesCatalog(t *testing.T) {
+	t.Setenv("DSH_WEB_HOME", "invalid")
+	var out bytes.Buffer
+	if err := invoke(t.Context(), []string{"help"}, &out, &out); err != nil {
+		t.Fatal(err)
+	}
+	root := out.String()
+	for line := range strings.SplitSeq(root, "\n") {
+		width := 0
+		for _, r := range line {
+			width++
+			if unicode.Is(unicode.Han, r) || strings.ContainsRune("，。·（）", r) {
+				width++
+			}
+		}
+		if width > 50 {
+			t.Fatalf("顶层帮助过宽：%s", line)
+		}
+	}
+	if strings.Contains(root, "--backup") || strings.Contains(root, "--apply") {
+		t.Fatal("顶层帮助不应堆叠维护参数")
+	}
+	doc := jsonCall(t, 0, "help", "--json")
+	if len(doc["data"].(map[string]any)["groups"].([]any)) != len(catalog) {
+		t.Fatal("命令目录不同步")
+	}
+	for _, group := range catalog {
+		for _, cmd := range group.Commands {
+			if !strings.Contains(root, "  "+cmd.Name+" ") {
+				t.Errorf("缺少命令 %s", cmd.Name)
+			}
+			for _, args := range [][]string{{"help", cmd.Name}, {cmd.Name, "--help"}} {
+				out.Reset()
+				if err := invoke(t.Context(), args, &out, &out); err != nil || !strings.Contains(out.String(), cmd.Usage) {
+					t.Errorf("帮助入口异常：%v", args)
+				}
+			}
+			d := jsonCall(t, 0, "--json", "help", cmd.Name)["data"].(map[string]any)
+			if d["name"] != cmd.Name || d["json"] != cmd.JSON || d["effect"] != cmd.Effect {
+				t.Errorf("机器帮助不一致：%s", cmd.Name)
+			}
+		}
+	}
+	jsonCall(t, 0, "service", "install", "--help", "--json")
+	jsonCall(t, 0, "node", "import", "--help", "--json")
+}
+
+func TestMachineLifecycle(t *testing.T) {
+	c := testInstance(t)
+	defer func() {
+		if err := manager.Stop(t.Context(), c); err != nil {
+			t.Error(err)
+		}
+	}()
+	put(t, filepath.Join(c.ProfilePath(), "package.json"), "{}")
+	if got := jsonCall(t, 1, "status", "--json"); got["state"] != "stopped" || got["running"] != false {
+		t.Fatal("已停止状态丢失")
+	}
+	jsonCall(t, 0, "start", "--json")
+	got := jsonCall(t, 0, "status", "--json", "--stable-for", "1s")
+	for _, key := range []string{"running", "pid", "port", "installed_version", "running_version", "ready", "supervisor", "reason_codes"} {
+		if _, ok := got[key]; !ok {
+			t.Errorf("旧字段缺失：%s", key)
+		}
+	}
+	if got["state"] != "web_ready" || got["ready"] != nil || got["running"] != true {
+		t.Fatal("健康语义改变")
+	}
+	for _, cmd := range []string{"doctor", "version", "check", "profile", "logs", "--version"} {
+		jsonCall(t, 0, "--json", cmd)
+	}
+	if jsonCall(t, 0, "service", "status", "--json")["data"].(map[string]any)["registered"] != false {
+		t.Fatal("未注册被误报")
+	}
+	for _, cmd := range []string{"url", "run"} {
+		if jsonCall(t, 2, cmd, "--json")["error"].(map[string]any)["code"] != "unsupported_output" {
+			t.Fatal("敏感或前台命令不能进入 JSON")
+		}
+	}
+	jsonCall(t, 0, "restart", "--json")
+	jsonCall(t, 0, "stop", "--json")
+	put(t, c.Log(), "not an event: private-value\n")
+	jsonCall(t, 1, "logs", "--json")
+}
+
+func TestAgentErrorsDoNotMutateOrEcho(t *testing.T) {
+	c := testInstance(t)
+	dst := filepath.Join(filepath.Dir(c.Root), "unused")
+	for _, args := range [][]string{{"status", "--json", "--json"}, {"backup", "--dest", dst, "--apply", "--dry-run", "--json"}, {"backup", "--dest", dst, "--apply=false", "--dry-run", "--json"}, {"backup", "--dest", dst, "--apply", "--apply", "--json"}, {"upgrade", "--to", "0.4.0-rc.2", "--apply", "--json"}, {"--json", "TEST_ONLY_UNKNOWN"}, {"--json", "url", "--raw"}, {"verify", "--json"}} {
+		jsonCall(t, 2, args...)
+	}
+	plan := jsonCall(t, 0, "backup", "--dest", dst, "--dry-run", "--json")
+	if plan["data"].(map[string]any)["dry_run"] != true {
+		t.Fatal("预检输出错误")
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatal("预检或用法错误写入磁盘")
+	}
+	t.Setenv("DSH_WEB_PORT", "invalid")
+	if jsonCall(t, 1, "status", "--json")["error"].(map[string]any)["code"] != "invalid_config" {
+		t.Fatal("配置错误丢失")
+	}
+}

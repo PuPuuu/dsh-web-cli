@@ -6,12 +6,14 @@
 
 ## 先选入口
 
-- **新建独立实例**：使用 Go 预览版。管理器是一个二进制文件，不依赖本仓库脚本、Python、curl、lsof 或 Git。首次安装官方 DSH 仍需 npm 和 Node.js（`^24.22.3 || >=26.13.1`），以后启动仍需该 Node。
+- **新建独立实例**：使用 Go 单二进制版。管理器是一个二进制文件，不依赖本仓库脚本、Python、curl、lsof 或 Git。首次安装官方 DSH 仍需 npm 和 Node.js（`^24.22.3 || >=26.13.1`），以后启动仍需该 Node。
 - **已有会话、插件或安装**：继续使用原入口和原版本。`./bin/dsh-web-cli` 是旧 Bash 脚本，不是下文的 Go 文件。两者不能同时读写相同数据。旧外部 profile 可在停机冷备后按维护手册显式交接管理权。不要用新装、切换版本或重新生成启动项代替迁移。
 
-## 快速开始（Go 预览）
+## 快速开始（v0.1.0）
 
-有可信的本机快照时，在空目录解压使用；否则在源码根目录用 Go 1.25+ 构建一次。不要覆盖已有二进制。
+从 [GitHub Releases](https://github.com/shkey/dsh-web-cli/releases) 选择本机归档和 `checksums.txt`。macOS 用 `darwin`，Apple Silicon 用 `arm64`，Intel 或 x86-64 用 `amd64`。按[校验步骤](docs/go-preview.md)核实来源和摘要，在空目录解包。制品未签名、未公证；不要关闭系统安全检查。
+
+如果选择从源码构建，在仓库根目录用 Go 1.25+ 执行以下命令。已下载归档的用户可跳过构建。不要覆盖正在使用的二进制。
 
 ```bash
 go build -trimpath -o ./dsh-web-cli ./cmd/dsh-web-cli
@@ -40,6 +42,22 @@ export DSH_WEB_PORT=18788
 ./dsh-web-cli restart
 ./dsh-web-cli stop
 ./dsh-web-cli start
+```
+
+## 查帮助与自动化
+
+```bash
+./dsh-web-cli help
+./dsh-web-cli help migrate
+./dsh-web-cli status --help
+```
+
+脚本与 AI Agent 使用 [JSON 调用指南](docs/automation.md)。先发现命令，再检查同一实例的持续就绪状态。不要将登录 URL 交给 Agent。
+
+```bash
+./dsh-web-cli help --json
+./dsh-web-cli status --json --stable-for 15s
+./dsh-web-cli doctor --json
 ```
 
 ## 已有数据和维护

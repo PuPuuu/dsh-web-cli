@@ -2,11 +2,11 @@
 
 [中文](../README.md) · [Manual](go-preview.md#english) · [Existing users](reusing-existing-home.en.md) · [Changes](../CHANGELOG.md) · [Contributing](../CONTRIBUTING.md)
 
-**Go preview · 2026-12-30.** Run the official DeepSeek Harness Web UI in your browser without starting the desktop app. This independent project does not provide model access, credits or credentials. It is not a DSH fork.
+**Go v0.1.0 · 2026-12-30.** Run the official DeepSeek Harness Web UI in your browser without starting the desktop app. This independent project does not provide model access, credits or credentials. It is not a DSH fork.
 
 ## Start a new instance
 
-Use a trusted native snapshot or build once from the repository root with Go 1.25+. The Go executable needs no checkout, Bash, Python, curl or lsof at runtime. Installing DSH still requires npm and Node.js `^24.22.3 || >=26.13.1`. Keep the original Node installation available.
+Download the matching unsigned archive and `checksums.txt` from [Releases](https://github.com/shkey/dsh-web-cli/releases), verify the checksum before extracting into a new directory, or build once from the repository root with Go 1.25+. The Go executable needs no checkout, Bash, Python, curl or lsof at runtime. Installing DSH still requires npm and Node.js `^24.22.3 || >=26.13.1`. Keep the original Node installation available.
 
 ```bash
 go build -trimpath -o ./dsh-web-cli ./cmd/dsh-web-cli
@@ -24,6 +24,10 @@ export DSH_WEB_PORT=18788
 ```
 
 Installation starts a background supervisor and a Node Host on `127.0.0.1`. Open the link privately, then configure your provider in Models. Never share the URL, cookies or DSH logs. Loopback does not prevent outbound network requests. CLI messages are in Chinese.
+
+## CLI and automation
+
+Use `help status` or `status --help` for details. For automation, use `help --json` to discover supported outputs and side effects. `status --json` retains its top-level state fields. Errors include `error.code` and `exit_code`. Never forward credential output to agents. See the [JSON contract](automation.md).
 
 ## Daily use and FAQ
 

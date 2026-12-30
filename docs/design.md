@@ -1,6 +1,6 @@
 # 设计与验证范围
 
-2026-12-30 · Go 预览版 · [操作手册](go-preview.md) · [旧版边界](reusing-existing-home.md) · [验收证据](validation.md)
+2026-12-30 · Go 版 · [操作手册](go-preview.md) · [旧版边界](reusing-existing-home.md) · [验收证据](validation.md)
 
 ## 管理器负责什么
 

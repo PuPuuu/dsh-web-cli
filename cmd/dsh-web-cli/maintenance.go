@@ -6,14 +6,36 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
+	"strings"
 
 	"github.com/shkey/dsh-web-cli/internal/dsh"
 	"github.com/shkey/dsh-web-cli/internal/instance"
 	"github.com/shkey/dsh-web-cli/internal/manager"
 )
 
-func maintain(ctx context.Context, op string, args []string) error {
+// 对维护命令要求明确且唯一的模式，拒绝重复参数和 --apply=false 等歧义形式。
+func parseMaintenance(f *flag.FlagSet, args []string, needsMode bool) error {
+	seen := map[string]bool{}
+	for _, arg := range args {
+		if !strings.HasPrefix(arg, "-") {
+			continue
+		}
+		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		if seen[name] {
+			return errUsage
+		}
+		seen[name] = true
+		if (name == "apply" || name == "dry-run" || name == "reuse-home") && arg != "--"+name {
+			return errUsage
+		}
+	}
+	if f.Parse(args) != nil || f.NArg() != 0 || needsMode && seen["apply"] == seen["dry-run"] {
+		return errUsage
+	}
+	return nil
+}
+
+func (o *output) maintain(ctx context.Context, op string, args []string) error {
 	t := manager.Transfer{Operation: op}
 	f := flag.NewFlagSet(op, flag.ContinueOnError)
 	f.SetOutput(io.Discard)
@@ -39,14 +61,18 @@ func maintain(ctx context.Context, op string, args []string) error {
 		f.BoolVar(&dry, "dry-run", false, "只读预检")
 		f.BoolVar(&t.Apply, "apply", false, "确认源已停写，执行操作")
 	}
-	if err := f.Parse(args); errors.Is(err, flag.ErrHelp) {
-		fmt.Println(usage)
-		return nil
-	} else if err != nil || f.NArg() != 0 || op != "verify" && dry == t.Apply {
-		return fmt.Errorf("%w：%s 需要选择 --dry-run 或 --apply；verify 仅接受 --from", errUsage, op)
+	if parseMaintenance(f, args, op != "verify") != nil || op != "verify" && dry == t.Apply {
+		return errUsage
 	}
+	if f.Lookup("from") != nil && t.From == "" || f.Lookup("dest") != nil && t.Dest == "" {
+		return errUsage
+	}
+	if op == "upgrade" && (t.Version == "" || t.Backup == "") || reuse && (t.Backup == "" || t.Node == "") {
+		return errUsage
+	}
+	o.data = map[string]any{"dry_run": dry, "apply_requested": t.Apply, "reuse_home": reuse}
 	if reuse {
-		return t.Adopt(ctx, os.Stdout)
+		return t.Adopt(ctx, o.text)
 	}
 	if op == "migrate" && (t.Backup != "" || t.Node != "" || t.WorkDir != "") {
 		return errUsage
@@ -64,9 +90,9 @@ func maintain(ctx context.Context, op string, args []string) error {
 				return err
 			}
 			if t.Apply {
-				fmt.Println("已撤回管理归属，不回灌数据；旧实例未自动启动。")
+				fmt.Fprintln(o.text, "已撤回管理归属，不回灌数据；旧实例未自动启动。")
 			} else {
-				fmt.Println("可撤回管理归属，未更改。")
+				fmt.Fprintln(o.text, "可撤回管理归属，未更改。")
 			}
 			return nil
 		}
@@ -74,16 +100,16 @@ func maintain(ctx context.Context, op string, args []string) error {
 			return err
 		}
 		if t.Apply {
-			fmt.Println("旧记录已隔离，未启动实例。")
+			fmt.Fprintln(o.text, "旧记录已隔离，未启动实例。")
 		} else {
-			fmt.Println("旧记录可隔离；未改动。")
+			fmt.Fprintln(o.text, "旧记录可隔离；未改动。")
 		}
 		return nil
 	}
-	return t.Execute(ctx, os.Stdout)
+	return t.Execute(ctx, o.text)
 }
 
-func importNode(ctx context.Context, args []string) error {
+func (o *output) importNode(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] != "import" {
 		return errUsage
 	}
@@ -94,17 +120,18 @@ func importNode(ctx context.Context, args []string) error {
 	sum := f.String("sha256", "", "独立核对的摘要")
 	dry := f.Bool("dry-run", false, "只读")
 	apply := f.Bool("apply", false, "导入")
-	if f.Parse(args[1:]) != nil || f.NArg() != 0 || *dry == *apply {
+	if parseMaintenance(f, args[1:], true) != nil || *dry == *apply || *source == "" || *dest == "" || *sum == "" {
 		return errUsage
 	}
+	o.data = map[string]any{"action": "import", "dry_run": *dry, "apply_requested": *apply}
 	path, err := dsh.ImportNode(ctx, *source, *dest, *sum, *apply)
 	if err != nil {
 		return err
 	}
 	if *apply {
-		fmt.Println("私有 Node 已导入；首次安装设置 DSH_WEB_NODE 为：", path)
+		fmt.Fprintln(o.text, "私有 Node 已导入；首次安装设置 DSH_WEB_NODE 为：", path)
 	} else {
-		fmt.Println("校验通过，未写入；计划路径：", path)
+		fmt.Fprintln(o.text, "校验通过，未写入；计划路径：", path)
 	}
 	return nil
 }

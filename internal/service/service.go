@@ -102,6 +102,28 @@ func match(path string, want []byte) error {
 	return nil
 }
 
+// Registered 只在归属校验与系统查询均通过时返回 true；冲突和查询失败不等同于未登记。
+func Registered(ctx context.Context, c instance.Config) (bool, error) {
+	r, err := prepare(c, runtime.GOOS)
+	if err != nil {
+		return false, err
+	}
+	return r.registered(ctx)
+}
+
+func (r registration) registered(ctx context.Context) (bool, error) {
+	if absent(r.record()) && absent(r.Unit) {
+		return false, nil
+	}
+	if err := r.check(); err != nil {
+		return false, err
+	}
+	if err := r.native(ctx, "status"); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // Manage 的 install/remove 只有 apply 时才写文件、修改原生服务；status 始终只读。
 func Manage(ctx context.Context, c instance.Config, op string, apply bool, w io.Writer) error {
 	r, err := prepare(c, runtime.GOOS)
@@ -143,24 +165,27 @@ func (r registration) manage(ctx context.Context, op string, apply bool, w io.Wr
 		}
 		_, err = fmt.Fprintf(w, "已登记登录自启并请求启动：%s（未验证 Web 就绪）。\n", r.Unit)
 		return err
-	case "status", "remove":
-		if err := r.check(); err != nil {
-			if op == "status" && absent(r.record()) && absent(r.Unit) {
-				_, err := fmt.Fprintln(w, "本实例未登记用户服务。")
-				return err
-			}
+	case "status":
+		active, err := r.registered(ctx)
+		if err != nil {
 			return err
 		}
-		if op == "remove" && !apply {
+		if !active {
+			_, err = fmt.Fprintln(w, "本实例未登记用户服务。")
+		} else {
+			_, err = fmt.Fprintf(w, "归属校验和原生服务查询通过：%s（不代表 Web 就绪）。\n", r.Unit)
+		}
+		return err
+	case "remove":
+		if err := r.check(); err != nil {
+			return err
+		}
+		if !apply {
 			_, err := fmt.Fprintf(w, "预检：将停止并注销用户服务 %q，保留实例及数据。\n", r.Unit)
 			return err
 		}
 		if err := r.native(ctx, op); err != nil {
 			return fmt.Errorf("用户服务 %s 操作失败，保留记录：%w", r.Unit, err)
-		}
-		if op == "status" {
-			_, err := fmt.Fprintf(w, "归属校验和原生服务查询通过：%s（不代表 Web 就绪）。\n", r.Unit)
-			return err
 		}
 		// 原生命令可能耗时，删除前重新核对两份文件。
 		if err := r.check(); err != nil {
