@@ -74,7 +74,7 @@ export DSH_WEB_PORT=18788
 
 - 默认 DSH 是项目固定的 `0.3.0-rc.5`，并非 npm 的移动标签。全新实例或符合升级条件的新副本可选 `0.4.0-rc.1` 或 `0.4.0-rc.2`。不要用旧程序打开新版写过的数据。
 - `web_ready` 仅代表本轮 Web 登录入口有响应；`ready: null` 表示工作区和会话未独立验证。详见[状态、退出码及故障排查](docs/go-preview.md)。
-- Go 版新增同版本旁路迁移、离线目录快照、恢复到新目录、旁路升级、残留状态隔离及可选私有 Node。用户级登录自启为实验功能；无原地回灌、无人值守更新或 Windows 正式发行包。GoReleaser 本地快照目标为 macOS 和 Linux 的 arm64、amd64。构建目标不等于实机支持，见[验证范围](docs/design.md)及[本轮验证记录](docs/validation.md)。
+- Go 版新增同版本旁路迁移、离线目录快照、恢复到新目录、旁路升级、残留状态隔离及可选私有 Node。用户级登录自启为实验功能；无原地回灌、无人值守更新或 Windows 正式发行包。GoReleaser 本地快照目标为 macOS 和 Linux 的 arm64、amd64。构建目标不等于实机支持，见[验证范围](docs/design.md)、[开发快照记录](docs/validation.md)及[迁移、回退与首版发布 SOP](docs/go-handoff-sop.md)。
 - 一个活跃实例包含 Go 监管进程与 Node Host，浏览器和插件另计。没有固定内存节省承诺。
 
 ## 参考与许可

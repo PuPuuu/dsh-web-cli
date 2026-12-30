@@ -178,7 +178,7 @@ export DSH_WEB_NODE="$NODE_DIR/bin/node"
 
 - **中途失败怎么办？** 看报错并保留现场。`operation.json` 仅描述操作；没有 `instance.json` 的目标不是已完成实例。没有 `manifest.json` 的目录不是完整备份。换新路径重试，不自动清空上次目录。
 - **哪些数据不自动处理？** 普通复制模式不处理非 `web` profile、非默认 bundles、插件或自定义 patch。显式外部接管不迁移其内容，也不评判插件兼容性。数据软链、特殊文件及已识别 SQLite、WAL 等后端拒绝目录快照。不能证明任意未知存储后端一致性。
-- **Windows 可以正式用吗？** 目前是编译原型，写操作默认阻断，隔离测试机可显式设置 `DSH_WEB_EXPERIMENTAL_WINDOWS=1`。需要支持本地 ACL 及 AF_UNIX 的系统，使用短路径。未验证真实控制台退出、安装与认证，不进入正式归档。
+- **Windows 可以正式用吗？** 首版 Windows 原型 CI 任务已通过，但这不等同于真实 DSH 验收。写操作默认阻断，隔离测试机可显式设置 `DSH_WEB_EXPERIMENTAL_WINDOWS=1`。需要支持本地 ACL 及 AF_UNIX 的系统，使用短路径。未验证真实控制台退出、安装与认证，不进入正式归档。
 
 ## 参考资料
 

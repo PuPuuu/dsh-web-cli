@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" width="1280" height="620" role="img" aria-labelledby="t d" lang="zh-CN">
+  <title id="t">先区分变更对象，再决定是否停机</title>
+  <desc id="d">更新手动实例的 CLI 入口不需要重启，先核验发行包，再核对版本及原有进程身份。交接旧管理器必须先停写并校验冷副本，保留 DSH 版本和外部数据路径；验收失败先停新实例，撤回归属后才恢复旧入口。升级 DSH 在隔离副本完成，先备份，核验工作区关联，不用旧版回读新数据。身份不明或有其他写入者时停止操作。</desc>
+  <defs>
+    <style>
+      text{font-family:'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC',sans-serif;fill:#172b43;font-size:12.5px}
+      .title{font-size:22px;font-weight:700}.sub{font-size:12px;fill:#475569}.head{font-size:16px;font-weight:700}.label{font-size:15px;font-weight:600}
+      .code{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:12.5px}.base{fill:#fff;stroke:#cbd5e1}.info{fill:#eff6ff;stroke:#2563eb}.caution{fill:#fffbeb;stroke:#d97706}
+      .line{fill:none;stroke:#64748b;stroke-width:2;marker-end:url(#arr)}
+    </style>
+    <marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path fill="#64748b" d="M0 0L6 3L0 6Z"/></marker>
+  </defs>
+  <rect width="1280" height="620" fill="#fff"/>
+  <text x="32" y="43" class="title">先区分变更对象，再决定是否停机</text>
+  <text x="32" y="70" class="sub">只选一列，沿箭头从上往下读。蓝框表示操作对象，白框列出验收条件，琥珀框说明撤回或停止条件。</text>
+  <g>
+    <rect x="32" y="98" width="392" height="110" rx="8" class="info"/>
+    <text x="52" y="130" class="head">A　仅换手动实例的 CLI 入口</text>
+    <text x="52" y="159">另存已验证的新版程序，保留旧目标。</text>
+    <text x="52" y="183">控制协议兼容时，不需要重启 Host。</text>
+    <path d="M228 208V244" class="line"/>
+    <rect x="32" y="248" width="392" height="113" rx="8" class="base"/>
+    <text x="52" y="278" class="label">核对新命令与存量进程</text>
+    <text x="52" y="306" class="code">dsh-web-cli --version</text>
+    <text x="52" y="333">Host、监管 PID 和端口应保持不变。</text>
+    <path d="M228 361V397" class="line"/>
+    <rect x="32" y="401" width="392" height="105" rx="8" class="caution"/>
+    <text x="52" y="430" class="label">撤回：只切回旧链接</text>
+    <text x="52" y="459">先确认入口仍指向本次新增的目标。</text>
+    <text x="52" y="483">不要据此重启、迁移或回灌数据。</text>
+  </g>
+  <g>
+    <rect x="444" y="98" width="392" height="110" rx="8" class="info"/>
+    <text x="464" y="130" class="head">B　把外部数据交给 Go 管理</text>
+    <text x="464" y="159">先停旧写入者，再核验独立冷副本。</text>
+    <text x="464" y="183">保留 DSH 版本、数据根与自定义 profile。</text>
+    <path d="M640 208V244" class="line"/>
+    <rect x="444" y="248" width="392" height="113" rx="8" class="base"/>
+    <text x="464" y="278" class="label">同一启动代持续就绪，再验登录</text>
+    <text x="464" y="306" class="code">dsh-web-cli status --json --stable-for 15s</text>
+    <text x="464" y="333">比对工作区和任务 ID，确认没有第二个写入者。</text>
+    <path d="M640 361V397" class="line"/>
+    <rect x="444" y="401" width="392" height="105" rx="8" class="caution"/>
+    <text x="464" y="430" class="label">撤回：停新实例，再解除归属</text>
+    <text x="464" y="459" class="code">dsh-web-cli detach --dry-run</text>
+    <text x="464" y="483">确认撤销完成和原版兼容，才能恢复旧入口。</text>
+  </g>
+  <g>
+    <rect x="856" y="98" width="392" height="110" rx="8" class="info"/>
+    <text x="876" y="130" class="head">C　升级隔离实例的 DSH</text>
+    <text x="876" y="159">先停机、核验快照，再生成更高版本的独立副本。</text>
+    <text x="876" y="183">不要在外部接管实例上直接升级。</text>
+    <path d="M1052 208V244" class="line"/>
+    <rect x="856" y="248" width="392" height="113" rx="8" class="base"/>
+    <text x="876" y="278" class="label">核对读写兼容，而非只看首页</text>
+    <text x="876" y="306">非空工作区从 v2 写成 v3 后，应保留 ID 和目录关联。</text>
+    <text x="876" y="333">原目录和恢复副本仍应可按 v2 读取。</text>
+    <path d="M1052 361V397" class="line"/>
+    <rect x="856" y="401" width="392" height="105" rx="8" class="caution"/>
+    <text x="876" y="430" class="label">撤回：保留两侧数据</text>
+    <text x="876" y="459">停候选后回到未改动的原目录，或恢复到新目录。</text>
+    <text x="876" y="483">不让旧程序打开 v3，不覆盖新增会话。</text>
+  </g>
+  <rect x="32" y="538" width="1216" height="50" rx="8" class="caution"/>
+  <text x="52" y="569" class="label">停止条件　进程或数据归属不明、发现其他写入者、备份校验失败：保留现场，不强杀、不删锁、不继续切换。</text>
+</svg>
