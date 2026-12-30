@@ -1,10 +1,34 @@
 # dsh-web-cli
 
-**Run DeepSeek Harness (DSH) in your browser without starting the desktop app.** This unofficial CLI installs and manages a local copy of the official DSH package. Bring your own account or API key. CLI messages are in Chinese.
+**Use DeepSeek Harness (DSH) in your browser without keeping the desktop app open.** This unofficial CLI manages a local copy of the official DSH package on macOS and Linux. Open a tab when you need it. Close the tab and DSH can keep running.
 
-[中文](../README.md) · [Download v0.1.0](https://github.com/shkey/dsh-web-cli/releases/tag/v0.1.0) · [Existing users](reusing-existing-home.en.md) · [Agent guide](automation.md) · [Upgrades](#can-i-upgrade-dsh) · [Memory](#idle-memory)
+[中文](../README.md) · [Manual install](#first-installation) · [Existing users](reusing-existing-home.en.md) · [Daily use](#daily-use) · [Upgrades](#can-i-upgrade-dsh)
 
-If you already work in a browser, open a tab when you need DSH. Close the tab to leave it running in the background, or stop it from your terminal. Scripts can check its status without driving a desktop window.
+<a name="ai-agents-and-scripts"></a>
+
+## TL;DR: Ask an AI agent to install it
+
+Copy this into an agent with local terminal access. Sign in yourself and configure your account or API key in **Models**.
+
+```text
+Install dsh-web-cli v0.1.0 and start a separate local DSH instance using:
+https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md
+Check dependencies, paths and port read-only. Explain the download source,
+files to be written and startup impact. Wait for my approval.
+Stop on existing instances or failed checks. Do not overwrite, migrate,
+register services or fetch login links. Report versions, port and the
+15-second Web readiness result. Tell me how to sign in myself.
+```
+
+Once installed, skip to [sign-in](#3-sign-in-privately). See [what the agent will do](automation.md#agent-快速安装).
+
+## Idle memory
+
+**DSH can stay available without a window.** The CLI supervisor and Node Host together used **156.5 MiB** in our idle test.
+
+![Idle process-tree RSS: Desktop App 507.3 MiB, CLI with a dedicated Chrome tab 662.4 MiB, CLI without a browser 156.5 MiB](diagrams/02-idle-memory.svg)
+
+On one M1 Mac with DSH `0.3.0-rc.5`, the desktop app used **507.3 MiB**. Running a dedicated Chrome instance with one DSH tab brought the CLI total to **662.4 MiB**, more than the desktop app. These are median process-tree RSS values over three idle runs. We did not measure an extra tab in an existing browser. [Method and per-run results](memory.md)
 
 ## First installation
 
@@ -44,10 +68,10 @@ npm installs DSH `0.3.0-rc.5` by default. The CLI starts a background supervisor
 
 ### 3. Sign in privately
 
-After `Web 已就绪`, run this yourself. **Never share the output with an agent, log or issue tracker.**
+After the agent confirms Web readiness or you see `Web 已就绪`, run this yourself in a private terminal. **Never share the output with an agent, log or issue tracker.**
 
 ```bash
-./dsh-web-cli url
+"$HOME/dsh-web-cli-0.1.0/dsh-web-cli" url
 ```
 
 Open the entire link in your local browser. A bare request to the root can return 401. Configure your provider in **Models**. Listening on `127.0.0.1` does not prevent outbound requests.
@@ -75,26 +99,9 @@ DSH_WEB_CHANNEL=latest ./dsh-web-cli check
 
 The default `stable` channel is the project pin, not npm's `latest`. CLI v0.1.0 supports DSH `0.3.0-rc.5`, `0.4.0-rc.1` and `0.4.0-rc.2`. An unknown version may be discoverable but not installable. For a compatible isolated instance, [stop, back up and upgrade into a new directory](maintenance.md#english). This does not apply to adopted external data. Replacing the CLI does not upgrade DSH.
 
-## AI agents and scripts
-
-Share this request with an agent that has local terminal access. Sign in yourself.
-
-```text
-Follow https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md for v0.1.0.
-Check the platform, Node, npm, paths and port read-only. Explain the source, writes and startup; wait for my approval.
-Stop on existing installations or failed checks. Do not migrate, overwrite, register services or fetch login links.
-Report versions, port and the 15-second Web readiness result. Tell me how to sign in myself.
-```
-
-Use [JSON output](automation.md), not translated messages. `web_ready` verifies the Web login endpoint only. `ready: null` leaves session and workspace health unknown.
-
-## Idle memory
-
-![Idle process-tree RSS: Desktop App 507.3 MiB, CLI with a dedicated Chrome tab 662.4 MiB, CLI without a browser 156.5 MiB](diagrams/02-idle-memory.svg)
-
-On one Apple M1 Mac with DSH `0.3.0-rc.5`, the desktop app used **507.3 MiB**. The CLI with its own Chrome instance used **662.4 MiB**; the background service alone used **156.5 MiB**. These are medians of three idle runs, not unique physical memory. We did not measure the cost of adding a tab to an existing browser. [Method and per-run results](memory.md)
-
 ## More documentation
+
+CLI messages are in Chinese. Use [JSON output](automation.md) for scripts. `web_ready` verifies the Web login endpoint only. `ready: null` leaves session and workspace health unknown.
 
 [Manual](go-preview.md#english) · [Maintenance](maintenance.md#english) · [Security](security.md) · [Platform coverage](design.md) · [Changes](../CHANGELOG.md) · [Contributing](../CONTRIBUTING.md)
 

@@ -1,6 +1,8 @@
 # 脚本和 AI Agent 调用指南
 
-v0.1.0 · JSON 契约 1 · [操作手册](go-preview.md) · [维护手册](maintenance.md)
+v0.1.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai-agent-安装) · [操作手册](go-preview.md) · [维护手册](maintenance.md)
+
+[全新安装](#agent-快速安装) · [只读巡检](#只读查询) · [字段与错误码](#输出和退出码) · [Python 示例](#最小只读示例)
 
 ## Agent 快速安装
 

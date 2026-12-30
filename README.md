@@ -1,10 +1,32 @@
 # dsh-web-cli
 
-**在浏览器里使用 DeepSeek Harness（DSH），不用启动桌面客户端。** 这个非官方命令行工具帮你在本机安装、启动和停止官方 DSH。网页和模型配置由 DSH 提供，账户或 API 密钥需要自备。
+**在浏览器里用 DeepSeek Harness（DSH），不用常开桌面 App。** 这个非官方 CLI 在 macOS 和 Linux 上管理本机的官方 DSH。用时开一个标签页，关掉页面后后台仍可运行。
 
-[English](docs/README.en.md) · [首次安装](#第一次安装) · [已有实例](docs/reusing-existing-home.md) · [交给 AI Agent 安装](#交给-ai-agent-安装) · [升级 DSH](#能跟进官方-dsh-的新版本吗) · [内存实测](#内存实测)
+[English](docs/README.en.md) · [手动安装](#第一次安装) · [已有实例](docs/reusing-existing-home.md) · [日常命令](#日常使用) · [升级 DSH](#能跟进官方-dsh-的新版本吗)
 
-**为什么做这个工具？** 如果你平时就在浏览器里工作，用 DSH 时多开一个标签页就够了。关掉页面，后台可以继续运行；不再需要时，用一条命令停掉。脚本和 Agent 也能直接查状态。
+<a name="交给-ai-agent-安装"></a>
+
+## TL;DR：交给 AI Agent 安装
+
+把这段话复制给能操作本机终端的 Agent。它负责安装和检查，你自己登录并在 **Models** 里配置账户或 API 密钥。
+
+```text
+请按以下指南在本机安装 dsh-web-cli v0.1.0，配置并启动独立的 DSH：
+https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md
+先只读检查依赖、目录和端口，说明下载来源、写入位置和启动影响，等我确认。
+发现已有实例或检查失败就停下。不要覆盖、迁移、注册自启或获取登录链接。
+完成后报告版本、端口和连续 15 秒的 Web 检查结果，告诉我如何自行登录。
+```
+
+装好后直接[打开网页](#3-打开网页)，不用再手动安装。想先看 Agent 会做什么？查看[安装步骤与权限](docs/automation.md#agent-快速安装)。
+
+## 内存实测
+
+**只让 DSH 在后台待命，不必一直开着图形界面。** 本次测试中，CLI 和 Node Host 合计占用 **156.5 MiB**。
+
+![空闲进程树 RSS：桌面 App 507.3 MiB，CLI 加独立 Chrome 662.4 MiB，CLI 后台 156.5 MiB](docs/diagrams/02-idle-memory.svg)
+
+同一台 M1 Mac、同一版 DSH `0.3.0-rc.5`，三轮空闲测试的进程树 RSS 中位数。桌面 App 为 **507.3 MiB**；专门启动 Chrome 打开一个 DSH 页面后，CLI 和浏览器合计 **662.4 MiB**，高于桌面版。未测已有浏览器新增标签页的开销。[测试方法与各轮结果](docs/memory.md)
 
 ## 第一次安装
 
@@ -49,11 +71,13 @@ cd "$HOME/dsh-web-cli-0.1.0" &&
 
 ### 3. 打开网页
 
-仅在自己的终端执行，复制完整链接到本机浏览器。**链接就是登录凭据，不要发给他人或 Agent。**
+无论是自己安装还是由 Agent 代装，按本文路径装好后，在自己的终端执行：
 
 ```bash
-./dsh-web-cli url
+"$HOME/dsh-web-cli-0.1.0/dsh-web-cli" url
 ```
+
+在本机浏览器打开完整链接。**链接就是登录凭据，不要发给他人或 Agent。**
 
 登录后，在 **Models** 页面配置模型提供方。直接访问 `127.0.0.1:18788` 返回 `401` 时，请使用上面的完整链接。服务只监听本机，但模型请求和插件仍可能联网。
 
@@ -79,23 +103,6 @@ DSH_WEB_CHANNEL=latest ./dsh-web-cli check
 ```
 
 CLI `v0.1.0` 默认安装 DSH `0.3.0-rc.5`，也支持 `0.4.0-rc.1` 和 `0.4.0-rc.2`。查到更高版本不等于能直接装。独立实例可停机备份后[升级到新目录](docs/maintenance.md#3-旁路升级与撤回)，保留原实例；接管了外部数据的实例不适用。[如何判断能否升级](docs/go-preview.md#跟进官方版本)
-
-## 交给 AI Agent 安装
-
-把下面这段话发给能操作本机终端的 Agent。登录和模型配置留给自己。
-
-```text
-请按 https://github.com/shkey/dsh-web-cli/blob/main/docs/automation.md 为我新装 v0.1.0。
-先只读检查系统、Node、npm、目录和端口，说明下载来源、写入位置和启动影响，等我确认。
-如有旧实例或检查失败，停下来告诉我。不要迁移、覆盖、启用自启或获取登录链接。
-完成后报告版本、端口和连续 15 秒的 Web 检查结果，告诉我如何自行登录。
-```
-
-## 内存实测
-
-![空闲进程树 RSS：桌面 App 507.3 MiB，CLI 加独立 Chrome 662.4 MiB，CLI 后台 156.5 MiB](docs/diagrams/02-idle-memory.svg)
-
-**专门开一个 Chrome 并不比桌面版省内存。** 在同一台 M1 Mac 上运行 DSH `0.3.0-rc.5`，三轮空闲测试的进程树 RSS 中位数分别为：桌面 App **507.3 MiB**、CLI 加独立 Chrome 单页 **662.4 MiB**、CLI 仅后台 **156.5 MiB**（含 Node）。RSS 可能重复计算共享内存；这次没有测已有浏览器多开一个标签页的增量。[测试方法与各轮结果](docs/memory.md)
 
 ## 更多文档
 
