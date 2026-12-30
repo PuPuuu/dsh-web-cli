@@ -58,6 +58,9 @@ func TestBackupRestoreNeverOverwrites(t *testing.T) {
 	}
 	live := filepath.Join(c.Data, "sessions", "one")
 	put(t, live, "new")
+	// 恢复刻意重新选择 Node，不能隐式依赖开发机或 CI 的系统版本。
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("DSH_WEB_NODE", c.Node)
 	restore := []string{"restore", "--from", snap, "--dest", dest, "--apply"}
 	if err := execute(ctx, restore); err != nil {
 		t.Fatal(err)
