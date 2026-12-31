@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,7 +46,18 @@ func TestMain(m *testing.M) {
 			if os.Getenv("TEST_DSH_SHORT_LIVED") == "1" {
 				time.AfterFunc(1200*time.Millisecond, func() { os.Exit(0) })
 			}
-			if err := http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })); err != nil {
+			var requests atomic.Int32
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if requests.Add(1) == 2 && os.Getenv("TEST_DSH_DELAY_SECOND") == "1" {
+					<-r.Context().Done()
+					if err := os.WriteFile("test-timeout", nil, 0600); err != nil {
+						os.Exit(6)
+					}
+					return
+				}
+				w.WriteHeader(http.StatusUnauthorized)
+			})
+			if err := http.Serve(ln, handler); err != nil {
 				os.Exit(4)
 			}
 		}

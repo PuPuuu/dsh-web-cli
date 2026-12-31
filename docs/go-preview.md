@@ -1,10 +1,10 @@
-# 用户操作手册：Go 版 v0.2.0
+# 用户操作手册：Go 版 v0.3.0
 
-2026-12-30 · 本机单用户，默认手动启停 · [English](#english) · [源码与打包](../CONTRIBUTING.md) · [已有数据请先读这里](reusing-existing-home.md)
+2026-12-31 · 本机单用户，默认手动启停 · [English](#english) · [源码与打包](../CONTRIBUTING.md) · [已有数据请先读这里](reusing-existing-home.md)
 
 - **第一次用**：[交给 Agent 安装](../README.md#交给-ai-agent-安装) · [手动获取程序](#1-获取程序) · [安装与登录](#2-首次安装与登录)
 - **已经装好**：[更新已有 Go 实例](#更新已有-go-实例) · [日常管理](#3-日常管理) · [配置与多实例](#4-配置版本与多实例) · [跟进官方版本](#跟进官方版本)
-- **遇到问题**：[常见问题](#常见问题faq) · [状态与退出码](#5-状态与退出码) · [自动化错误码](automation.md#输出和退出码)
+- **遇到问题**：[启动诊断](#启动诊断) · [常见问题](#常见问题faq) · [状态与退出码](#5-状态与退出码) · [自动化错误码](automation.md#输出和退出码)
 
 ## 1. 获取程序
 
@@ -19,7 +19,7 @@ npm --version
 
 ### 终端下载
 
-下面的 Bash 示例只下载 [v0.2.0](https://github.com/shkey/dsh-web-cli/releases/tag/v0.2.0)，不会启动 DSH。使用可信的 `curl`、`tar`、`awk` 和 `shasum` 或 `sha256sum`。在原生终端执行，确认系统架构，保留下载目录以便核查。摘要用于检查完整性，不能代替来源验证、签名或公证。
+下面的 Bash 示例只下载 [v0.3.0](https://github.com/shkey/dsh-web-cli/releases/tag/v0.3.0)，不会启动 DSH。使用可信的 `curl`、`tar`、`awk` 和 `shasum` 或 `sha256sum`。在原生终端执行，确认系统架构，保留下载目录以便核查。摘要用于检查完整性，不能代替来源验证、签名或公证。
 
 <details>
 <summary>展开 Bash 命令：识别平台、下载、校验并解压 CLI</summary>
@@ -34,9 +34,9 @@ npm --version
     Linux-x86_64) platform=linux_amd64 ;;
     *) printf 'Unsupported platform\n' >&2; exit 1 ;;
   esac
-  base=https://github.com/shkey/dsh-web-cli/releases/download/v0.2.0
-  file="dsh-web-cli_0.2.0_${platform}.tar.gz"
-  dest="$HOME/dsh-web-cli-0.2.0"
+  base=https://github.com/shkey/dsh-web-cli/releases/download/v0.3.0
+  file="dsh-web-cli_0.3.0_${platform}.tar.gz"
+  dest="$HOME/dsh-web-cli-0.3.0"
   tmp=$(mktemp -d "$HOME/dsh-download.XXXXXXXX")
   printf 'Download: %s\n' "$tmp"
   cd "$tmp"
@@ -60,7 +60,7 @@ npm --version
 
 </details>
 
-预期显示 `0.2.0` 和 `v0.2.0` 标签所指提交的短哈希。首次使用请跳到[首次安装与登录](#2-首次安装与登录)，已有 Go 实例请跳到[更新步骤](#更新已有-go-实例)，不用再编译。目标已存在时不要覆盖；系统阻止运行时不要关闭安全检查。
+预期显示 `0.3.0` 和 `v0.3.0` 标签所指提交的短哈希。首次使用请跳到[首次安装与登录](#2-首次安装与登录)，已有 Go 实例请跳到[更新步骤](#更新已有-go-实例)，不用再编译。目标已存在时不要覆盖；系统阻止运行时不要关闭安全检查。
 
 ### 源码构建
 
@@ -77,7 +77,7 @@ mkdir -m 700 "$HOME/dsh-web-cli-dev" &&
 
 ### 新装默认值
 
-| 项目 | v0.1.0 新装 | v0.2.0 新装 |
+| 项目 | v0.1.0 新装 | v0.2.0 和 v0.3.0 新装 |
 | --- | --- | --- |
 | 数据目录 | 管理根下的 `dsh-home` | 优先 `DSH_WEB_DSH_HOME`，其次 `DSH_HOME`，默认 `~/.dsh` |
 | Web 监听 | `127.0.0.1:7788` | `127.0.0.1:3080`，端口占用时报错，不自动换端口 |
@@ -88,11 +88,11 @@ mkdir -m 700 "$HOME/dsh-web-cli-dev" &&
 
 **不要重新执行 `install` 或 `adopt`。** 这个流程只更换管理器，不升级 DSH，不搬移会话，不更改原来的端口。`v0.1.0` 的旧独立实例也不会自动改用 `~/.dsh`。若希望使用另一套已有会话，先看[历史会话指引](reusing-existing-home.md)。
 
-1. 记下原命令路径、`DSH_WEB_HOME`、启动环境和实例状态，保留旧程序。将核验过的 v0.2.0 解压到新程序目录，不覆盖旧二进制。以下示例只用于手动实例；已登记自启的实例按[托管说明](maintenance.md#5-用户级登录自启实验)核对原登记，不直接替换已登记的程序。
+1. 记下原命令路径、`DSH_WEB_HOME`、启动环境和实例状态，保留旧程序。将核验过的 v0.3.0 解压到新程序目录，不覆盖旧二进制。以下示例只用于手动实例；已登记自启的实例按[托管说明](maintenance.md#5-用户级登录自启实验)核对原登记，不直接替换已登记的程序。
 2. 用同一用户和原管理根，检查新 CLI 是否能正确识别原实例。不要套用新装端口或强行设置其他数据目录。
 
 ```bash
-cd "$HOME/dsh-web-cli-0.2.0" && ./dsh-web-cli --version
+cd "$HOME/dsh-web-cli-0.3.0" && ./dsh-web-cli --version
 ./dsh-web-cli doctor
 ./dsh-web-cli version
 ./dsh-web-cli status --json
@@ -107,14 +107,14 @@ cd "$HOME/dsh-web-cli-0.2.0" && ./dsh-web-cli --version
 
 5. 确认仍是原数据根、版本和端口，监管者与 Host 已换代。本人私下执行 `./dsh-web-cli url` 获取新链接，核对工作区和历史对话。`web_ready` 只表示登录入口可用。
 
-**失败时**：先查状态，不盲目重复重启。仅换了快捷入口时可切回保留的旧程序。若已启动新监管者，必须先核实身份、正常停止并确认没有残留写入者，才考虑用兼容的原程序启动。旧版不识别 v0.2.0 新接管的官方目录，不能直接用它打开。不要回灌或合并两边的数据。
+**失败时**：先查状态，不盲目重复重启。仅换了快捷入口时可切回保留的旧程序。若已启动新监管者，必须先核实身份、正常停止并确认没有残留写入者，才考虑用兼容的原程序启动。v0.1.0 不识别从 v0.2.0 起由 `adopt` 接管的官方目录，不能直接用它打开。不要回灌或合并两边的数据。
 
 ## 2. 首次安装与登录
 
 仅限全新实例。确认 `DSH_HOME`、`DSH_WEB_*` 没有意外覆盖，默认管理根和数据目录尚不存在，端口 3080 空闲。若已有官方数据，先看[受保护的交接](reusing-existing-home.md#复用已有官方目录)。不要让桌面和 Web 同时写同一目录。源码构建请改用对应的程序目录。
 
 ```bash
-cd "$HOME/dsh-web-cli-0.2.0" &&
+cd "$HOME/dsh-web-cli-0.3.0" &&
   ./dsh-web-cli doctor &&
   ./dsh-web-cli install --no-autostart
 ```
@@ -162,7 +162,7 @@ cd "$HOME/dsh-web-cli-0.2.0" &&
 
 ## 4. 配置、版本与多实例
 
-| 变量 | v0.2.0 新装规则 |
+| 变量 | v0.3.0 新装规则 |
 |---|---|
 | `DSH_WEB_NODE` | 可选私有 Node 绝对路径；已安装实例使用原路径 |
 | `DSH_WEB_HOME` | 默认 `~/.local/share/dsh-web-cli-go`，保存 `instance.json`、`runtime`、`work`、`run`、`logs` |
@@ -194,7 +194,7 @@ DSH_WEB_CHANNEL=latest ./dsh-web-cli check --json
 | `data.target_newer: true` | 目标在验证列表中高于已装版本。仍需检查实例类型和数据兼容性 |
 | `data.adopted: true` | 正在接管外部数据，不走普通 `backup` 或 `upgrade`，先看[交接说明](reusing-existing-home.md) |
 
-例如，v0.2.0 管理的独立 `web` 实例可以从 `0.3.0-rc.5` 评估升级到 `0.4.0-rc.2`。先确认停机窗口、退出系统托管并停写，再按[旁路升级与撤回](maintenance.md#3-旁路升级与撤回)做预检。执行时会先备份，再创建新副本；你决定何时切换。未知版本不判断新旧，不要靠修改 `instance.json` 或全局 npm 安装来绕过检查。
+例如，v0.3.0 管理的独立 `web` 实例可以从 `0.3.0-rc.5` 评估升级到 `0.4.0-rc.2`。先确认停机窗口、退出系统托管并停写，再按[旁路升级与撤回](maintenance.md#3-旁路升级与撤回)做预检。执行时会先备份，再创建新副本；你决定何时切换。未知版本不判断新旧，不要靠修改 `instance.json` 或全局 npm 安装来绕过检查。
 
 要另试 0.4，在子 Shell 中使用**另一套空目录和端口**，退出后不会切换原终端的管理根。以下示例试完即停。
 
@@ -224,6 +224,41 @@ DSH_WEB_CHANNEL=latest ./dsh-web-cli check --json
 `status --json --stable-for 15s` 要求同一启动代连续采样就绪。可指定 1 秒到 5 分钟的窗口，最多额外等待 45 秒。短时 `auth_unavailable` 会重新计时；身份、配置或存储异常不会被当成正常。未完成连续验证可能返回 `stabilizing`。普通 `status` 仍是即时检查。
 
 `status` 仅在 `web_ready` 退出 0，其他状态退出 1。一般命令成功为 0，操作失败为 1，用法错误通常为 2。显式指定 `--json` 时，配置冲突和用法错误也返回结构化错误。参阅[脚本与 AI Agent 指南](automation.md)。
+
+### 启动诊断
+
+**以下选项从 v0.3.0 开始提供。** 在新版程序目录中运行。更新 CLI 后可以观察旧监管者，但只有使用 v0.3.0 或更新的监管者启动 Host 后，才有本轮启动记录。不要为了补采样擅自重启。
+
+先区分两个问题：**现在能否打开登录入口**看 `state`；**启动后是否经历过超时**看本轮记录。后者只在监管者内存中保留，停止或换代后不能回看上一次的数据。
+
+```bash
+./dsh-web-cli doctor --startup
+```
+
+| 启动阶段 | 含义 |
+| --- | --- |
+| `starting` | Host 已启动，尚未同时观察到登录入口和未认证的 HTTP 401 |
+| `warming_up` | 已有首次响应，正在观察连续 15 秒的认证响应 |
+| `stable` | 启动期间已观察到连续 15 秒的成功样本。不是对当前状态或业务数据的保证 |
+| `unconfirmed` | 首次就绪后约两分钟仍未确认稳定，停止后台采样。检查当前状态和失败原因，不自动重启 |
+
+启动耗时从本次 Host 进程启动算起，不含 npm 安装。TCP 已连接但 HTTP 超时表示未及时取得响应，不能据此判定某个插件或账户有问题。重定向或意外状态码不会被当成成功。未安装、已停止或旧监管者没有启动记录时，诊断会报告不可用，不补造时间。
+
+要现场观察，在自己的终端运行：
+
+```bash
+./dsh-web-cli status --watch
+```
+
+约每秒显示一次当前状态、连接和 HTTP 耗时。按 Ctrl-C 结束观察，不停止 Host。停止、换代、身份冲突或非暂时性故障会结束观察。实时输出只面向人，脚本使用[单对象 JSON](automation.md#启动指标)。
+
+升级后需要更严格的验收时，可以先观察预热，再开始连续计时。例如：
+
+```bash
+./dsh-web-cli status --watch --warmup 45s --stable-for 45s
+```
+
+`--warmup` 仅与 `--stable-for` 一起使用，范围 1 秒至 2 分钟，省略则不预热。预热从本次查询开始，不计入连续窗口，也不跳过身份、配置或存储故障。两次采样间隔超过 2.5 秒或观察到认证失败会重置连续计时。上例总时限为 135 秒（预热 45 秒、连续窗口 45 秒、额外等待 45 秒）。到期未完成不是成功，也不代表实例停止。
 
 ## 常见问题（FAQ）
 

@@ -1,6 +1,6 @@
 # 脚本和 AI Agent 调用指南
 
-v0.2.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai-agent-安装) · [操作手册](go-preview.md) · [维护手册](maintenance.md)
+v0.3.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai-agent-安装) · [操作手册](go-preview.md) · [维护手册](maintenance.md)
 
 [全新安装](#agent-快速安装) · [只读巡检](#只读查询) · [字段与错误码](#输出和退出码) · [Python 示例](#最小只读示例)
 
@@ -8,22 +8,22 @@ v0.2.0 · JSON 契约 1 · [给 Agent 的安装提示词](../README.md#交给-ai
 
 **目标：本机单用户、全新实例、手动启停。** 只负责将 Web 登录入口启动到可用状态。需要保留 DSH 数据、已有旧启动器或不清楚目标时，停止新装，转到[已有实例](reusing-existing-home.md)。只做巡检时跳到[只读查询](#只读查询)。
 
-**版本边界**：下方流程固定使用 `v0.2.0`，不适用于旧版升级或接管。开始前请用户确认是否用过桌面版或其他 DSH。只检查授权路径是否存在，不读取会话或账户。发现 `~/.dsh`、自定义 `DSH_HOME` 或其他安装时先停下，不能默认替用户创建一个看似丢失历史的空实例。
+**版本边界**：下方流程固定使用 `v0.3.0`，不适用于旧版升级或接管。开始前请用户确认是否用过桌面版或其他 DSH。只检查授权路径是否存在，不读取会话或账户。发现 `~/.dsh`、自定义 `DSH_HOME` 或其他安装时先停下，不能默认替用户创建一个看似丢失历史的空实例。
 
 先用 `help --json` 确认能力。新装使用 `DSH_WEB_DSH_HOME`、`DSH_HOME`、`~/.dsh` 的优先序和端口 `3080`。`doctor --json` 的 `data.uses_official_home` 表示本次目录与官方默认解析结果是否一致，`null` 代表无法核实。`false` 时先核对目录。`profile --json` 的 `data.data_home` 为本机路径，不要向外发送。`doctor` 的 `data.issues` 包含 `existing_home` 或 `install` 返回该错误时，不重试、不换目录。`adopt` 是人工确认原版本、停写和冷备后的独立操作，不在自动安装授权内。
 
 ### 1. 只读检查，先给用户方案
 
 - 仅检查用户指定的目标和当前命令入口，不扫描其他目录。支持 macOS / Linux 的 arm64、amd64；要求可信的 Node.js `^24.22.3 || >=26.13.1` 和 npm。缺依赖就报告，不自动安装全局软件。
-- 计划使用 `~/dsh-web-cli-0.2.0` 存程序、`~/.local/share/dsh-web-cli-go` 存实例、`~/.dsh` 存数据，端口 `3080`。用绝对路径核对是否已存在、是否有别名和配置覆盖。目标已占用、已有未确认入口或端口冲突时先停下，不改路径绕过。
-- 说明将从 [v0.2.0 Release](https://github.com/shkey/dsh-web-cli/releases/tag/v0.2.0) 下载未签名的管理器、写入上述目录和缓存、通过 npm 安装 `@deepseek-ai/dsh@0.3.0-rc.5`、启动后台进程。**等用户明确授权下载、安装和启动。** 不注册系统服务，不请求模型。
+- 计划使用 `~/dsh-web-cli-0.3.0` 存程序、`~/.local/share/dsh-web-cli-go` 存实例、`~/.dsh` 存数据，端口 `3080`。用绝对路径核对是否已存在、是否有别名和配置覆盖。目标已占用、已有未确认入口或端口冲突时先停下，不改路径绕过。
+- 说明将从 [v0.3.0 Release](https://github.com/shkey/dsh-web-cli/releases/tag/v0.3.0) 下载未签名的管理器、写入上述目录和缓存、通过 npm 安装 `@deepseek-ai/dsh@0.3.0-rc.5`、启动后台进程。**等用户明确授权下载、安装和启动。** 不注册系统服务，不请求模型。
 
 ### 2. 获取 CLI，再预检同一组参数
 
 按[终端下载](go-preview.md#终端下载)选择平台归档，核对可信来源、同名 SHA-256 和文件清单，解压到新的程序目录。不得执行远程脚本。已有可信二进制时核对路径和版本，不覆盖。以下是命令示意；自动化用绝对路径和参数数组，逐条解析结果。不拼接 Shell，不继承完整环境、Cookie、密钥或旧的 `DSH_WEB_*` 覆盖。每次调用都显式传入相同的 HOME、可信 PATH、管理根和端口。
 
 ```bash
-CLI="$HOME/dsh-web-cli-0.2.0/dsh-web-cli"
+CLI="$HOME/dsh-web-cli-0.3.0/dsh-web-cli"
 export DSH_WEB_HOME="$HOME/.local/share/dsh-web-cli-go"
 export DSH_WEB_PORT=3080
 "$CLI" help --json
@@ -34,7 +34,7 @@ export DSH_WEB_PORT=3080
 
 | 命令 | 继续条件 |
 | --- | --- |
-| `help` | `data.version` 为 `0.2.0`，`data.commit` 与 `v0.2.0` 标签指向的提交短哈希一致，平台匹配，命令目录中 `install` 支持 JSON 且 `effect` 为 `write` |
+| `help` | `data.version` 为 `0.3.0`，`data.commit` 与 `v0.3.0` 标签指向的提交短哈希一致，平台匹配，命令目录中 `install` 支持 JSON 且 `effect` 为 `write` |
 | `doctor` | `data.mode == "fresh"`、`data.installed == false`、`data.uses_official_home == true`、`data.issues` 为空数组、`data.port` 与计划一致 |
 
 **不能用 `status.state == "stopped"` 判断是否需要安装。** `isolated` 是兼容旧脚本的实例类型值，不保证和桌面目录隔离，必须另查 `uses_official_home`。 未安装与已停止都可能返回这个值。`doctor` 报 `isolated` 或 `adopted` 时已存在实例，只读查询，不重装、不擅自启动。
@@ -105,6 +105,20 @@ export DSH_WEB_PORT=3080
 | `diagnostics_failed`、`check_failed` | 检查 `data.issues` 或通道配置，不按健康或已是最新处理 |
 | `cancelled`、`timeout`、`operation_failed` | 保留现场，先核实实际状态；禁止盲目重试写操作 |
 
+## 启动指标
+
+仅在 `help status --json` 或 `help doctor --json` 明确列出相应选项时使用。新 CLI 连接 v0.2.0 监管者时可以做连续检查，但拿不到旧进程的启动历史。`status --watch` 仅提供文本；与 `--json` 混用返回单个 `unsupported_output` 错误对象，退出 2。
+
+```bash
+"$CLI" doctor --startup --json
+"$CLI" status --warmup 20s --stable-for 15s --json
+```
+
+- **此刻**：`status` 顶层的 `state`、`web_ready`、`ready` 和退出码保持原义。可选的 `probe` 含 `outcome`、`elapsed_ms`、`connect_ms`（未建立连接为 `null`）和收到响应时的 `http_status`。仅 `ok` 且 HTTP 401 是预期响应。其他结果为 `timeout`、`connect_error`、`request_error` 或 `unexpected_http`。控制通道超时与 HTTP 超时分开，前者可能出现 `control_timeout`，不能用端口响应替代实例身份。
+- **本轮启动**：新版监管者返回顶层 `startup`，包括 `phase`、`elapsed_ms`、`first_ready_ms`、`stable_at_ms`、`samples`、`failures`、`timeouts`、`max_probe_ms`、`last_failure` 及 `last_failure_ms`。时间相对本轮 Host 启动。缺少的时间为 `null`。历史 `stable` 不得覆盖当前降级或其他失败。
+- **本次观察**：带连续窗口的 `status` 另有顶层 `observation`，包括 `warmup_ms`、`required_ms`、`elapsed_ms`、`continuous_ms`、`samples`、`resets`、`auth_failures`、`max_probe_ms` 和 `last_failure`。`auth_failures` 只计前台观察到的认证失败，后台采样发现的额外失败也会中断连续期。只有退出 0、`ok`、`state == "web_ready"` 且 `observation.phase == "stable"` 才通过本次窗口。等待预算为预热加窗口再加 45 秒，调用方另留调度余量。超时或取消时保留已取得的统计，不重试写入。
+- `doctor --startup` 是专门的只读快照，不代替普通 `doctor` 的完整预检。`data` 内有 `state`、`issues`、`startup` 和 `probe`。无记录时 `startup` 为 `null`，`issues` 含 `startup_unavailable`；启动观测到期时含 `startup_unconfirmed`。这两种情况均退出 1。瞬时可访问时仍可能处于 `warming_up`。
+
 ## 最小只读示例
 
 以下 Python 仅是调用方示例，不是管理器运行依赖。示例使用上面新装的路径，只查状态。若目标不同，先核对并替换路径。`--stable-for 15s` 可能额外等待 45 秒，调用方还要预留调度时间。
@@ -115,7 +129,7 @@ from pathlib import Path
 import subprocess
 
 home = Path.home()
-cli = home / "dsh-web-cli-0.2.0/dsh-web-cli"
+cli = home / "dsh-web-cli-0.3.0/dsh-web-cli"
 root = home / ".local/share/dsh-web-cli-go"
 p = subprocess.run(
     [str(cli), "status", "--json", "--stable-for", "15s"],

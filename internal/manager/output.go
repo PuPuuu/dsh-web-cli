@@ -1,13 +1,11 @@
 package manager
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/shkey/dsh-web-cli/internal/instance"
 )
@@ -57,16 +55,6 @@ func (o *output) snapshot() (string, string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.url, o.reason
-}
-
-func probe(c instance.Config) bool {
-	client := http.Client{Timeout: time.Second, Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err := client.Get("http://" + c.Address() + "/")
-	if err != nil {
-		return false
-	}
-	res.Body.Close()
-	return res.StatusCode == http.StatusUnauthorized
 }
 
 // OpenLog 限制读写目标为私有普通文件，避免误把上游日志当作管理事件。

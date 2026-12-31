@@ -196,6 +196,7 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	tracker := startupTracker{start: time.Now(), report: Startup{Phase: "starting"}}
 	s.PID = cmd.Process.Pid
 	if err := instance.CreateJSON(c.State(), s); err != nil {
 		signalErr := requestExit(cmd.Process)
@@ -231,6 +232,21 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 	defer tick.Stop()
 	timeout := time.NewTimer(45 * time.Second)
 	defer timeout.Stop()
+	// 预热探测不占用控制循环。每次只允许一个后台请求，控制查询可共享在途请求。
+	var pending <-chan Probe
+	probeCtx, cancelProbe := context.WithCancel(ctx)
+	defer func() {
+		cancelProbe()
+		if pending != nil {
+			<-pending
+		}
+	}()
+	record := func(p Probe) {
+		tracker.record(time.Now(), p)
+		if tracker.finished() {
+			tick.Stop()
+		}
+	}
 	cancel := ctx.Done()
 	for {
 		select {
@@ -252,8 +268,19 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 				event("startup_timeout")
 				result = errors.Join(errors.New("启动超时，未同时确认认证响应与登录入口"), stop())
 			}
+		case p := <-pending:
+			pending = nil
+			record(p)
 		case <-tick.C:
 			if stopping {
+				continue
+			}
+			if started {
+				if pending == nil && !tracker.finished() {
+					ch := make(chan Probe, 1)
+					pending = ch
+					go func() { ch <- probeWeb(probeCtx, c) }()
+				}
 				continue
 			}
 			u, reason := out.snapshot()
@@ -262,9 +289,14 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 				result = errors.Join(errors.New(reason), stop())
 				continue
 			}
-			if u != "" && probe(c) {
+			if u != "" {
+				p := probeWeb(probeCtx, c)
+				record(p)
+				if !p.ok() {
+					continue
+				}
 				started = true
-				tick.Stop()
+				tick.Reset(time.Second)
 				timeout.Stop()
 				event("web_ready")
 				if _, err := fmt.Println(readyMessage); err != nil {
@@ -278,7 +310,6 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 				msg.reply <- r
 				continue
 			}
-			u, reason := out.snapshot()
 			switch msg.req.Action {
 			case "stop":
 				if err := stop(); err != nil {
@@ -288,7 +319,25 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 				if stopping {
 					r.Status.State = "stopping"
 				} else if started {
-					r.Status.WebReady = probe(c)
+					var p Probe
+					shared := pending != nil
+					if shared {
+						p = <-pending
+						pending = nil
+						record(p)
+					}
+					// 只有状态查询共享在途探测，取链接前必须重新核实。
+					if !shared || msg.req.Action == "url" {
+						p = probeWeb(probeCtx, c)
+						record(p)
+					}
+					if !tracker.finished() {
+						// 让一秒一次的前台观察承担采样，避免定时器紧接着重复探测。
+						tick.Reset(1100 * time.Millisecond)
+					}
+					u, reason := out.snapshot()
+					r.Status.Probe = &p
+					r.Status.WebReady = p.ok()
 					switch {
 					case reason != "":
 						r.Status.State = "degraded"
@@ -306,6 +355,7 @@ func Run(ctx context.Context, c instance.Config, managed bool) (result error) {
 			default:
 				r.Error = "未知控制命令"
 			}
+			r.Status.Startup = tracker.snapshot()
 			msg.reply <- r
 		}
 	}

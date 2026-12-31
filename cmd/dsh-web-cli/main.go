@@ -15,7 +15,6 @@ import (
 	"runtime"
 	"strconv"
 	"syscall"
-	"time"
 
 	"github.com/shkey/dsh-web-cli/internal/dsh"
 	"github.com/shkey/dsh-web-cli/internal/instance"
@@ -50,7 +49,7 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 	var port string
 	var needsInstance bool
 	logCount := 40
-	var stableFor time.Duration
+	var opts manager.ObserveOptions
 	switch op {
 	case "--version":
 		if len(rest) > 0 {
@@ -74,15 +73,14 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 			return fmt.Errorf("%w；只支持手动 install [--no-autostart] [--port PORT]", errUsage)
 		}
 	case "status":
-		if len(rest) != 0 {
-			if len(rest) != 2 || rest[0] != "--stable-for" {
-				return errUsage
-			}
-			duration, e := time.ParseDuration(rest[1])
-			if e != nil || duration < time.Second || duration > 5*time.Minute {
-				return errUsage
-			}
-			stableFor = duration
+		var err error
+		opts, err = o.statusOptions(rest)
+		if err != nil {
+			return err
+		}
+	case "doctor":
+		if len(rest) != 0 && (len(rest) != 1 || rest[0] != "--startup") {
+			return errUsage
 		}
 	case "url":
 		needsInstance = true
@@ -114,7 +112,7 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 	case "start", "stop", "restart":
 		needsInstance = true
 		fallthrough
-	case "profile", "version", "check", "doctor":
+	case "profile", "version", "check":
 		if len(rest) > 0 {
 			return errUsage
 		}
@@ -190,17 +188,24 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 		}
 		return nil
 	case "status":
-		st, err := manager.WaitStable(ctx, c, stableFor)
+		st, err := manager.Observe(ctx, c, opts)
+		if opts.Progress != nil && opts.StableFor == 0 && errors.Is(err, context.Canceled) {
+			fmt.Fprintln(o.text, "已结束观察，未操作实例。")
+			return nil
+		}
 		o.showStatus(st, installed)
 		if err != nil {
 			o.code = "status_failed"
 			return err
 		}
-		if st.State != "web_ready" {
+		if st.State != "web_ready" || !st.WebReady || len(st.ReasonCodes) != 0 {
 			return errUnhealthy
 		}
 		return nil
 	case "doctor":
+		if len(rest) == 1 {
+			return o.startupDoctor(ctx, c, installed)
+		}
 		return o.doctor(ctx, c, installed)
 	case "start":
 		return o.start(ctx, c)
@@ -274,7 +279,7 @@ func (o *output) start(ctx context.Context, c instance.Config) error {
 		return err
 	}
 	o.data = map[string]any{"state": "web_ready", "port": c.Port, "version": c.Version}
-	fmt.Fprintf(o.text, "Web 已就绪  ·  %s\n登录：dsh-web-cli url（链接请勿分享）\n", c.Address())
+	fmt.Fprintf(o.text, "Web 已就绪  ·  %s（首次可访问，不代表持续稳定）\n持续检查：dsh-web-cli status --stable-for 15s\n登录：dsh-web-cli url（链接请勿分享）\n", c.Address())
 	return nil
 }
 func (o *output) doctor(ctx context.Context, c instance.Config, installed bool) error {

@@ -26,18 +26,21 @@ type session struct {
 }
 
 type Status struct {
-	Supervisor     *int     `json:"supervisor"`
-	ReasonCodes    []string `json:"reason_codes"`
-	Running        bool     `json:"running"`
-	PID            *int     `json:"pid"`
-	Port           int      `json:"port"`
-	Installed      *string  `json:"installed_version"`
-	RunningVersion *string  `json:"running_version"`
-	Schema         int      `json:"schema_version"`
-	State          string   `json:"state"`
-	WebReady       bool     `json:"web_ready"`
-	Ready          *bool    `json:"ready"`
-	Reason         string   `json:"reason,omitempty"`
+	Startup        *Startup     `json:"startup,omitempty"`
+	Probe          *Probe       `json:"probe,omitempty"`
+	Observation    *Observation `json:"observation,omitempty"`
+	Supervisor     *int         `json:"supervisor"`
+	ReasonCodes    []string     `json:"reason_codes"`
+	Running        bool         `json:"running"`
+	PID            *int         `json:"pid"`
+	Port           int          `json:"port"`
+	Installed      *string      `json:"installed_version"`
+	RunningVersion *string      `json:"running_version"`
+	Schema         int          `json:"schema_version"`
+	State          string       `json:"state"`
+	WebReady       bool         `json:"web_ready"`
+	Ready          *bool        `json:"ready"`
+	Reason         string       `json:"reason,omitempty"`
 }
 
 type request struct {
@@ -91,6 +94,10 @@ func call(ctx context.Context, c instance.Config, op string) (response, error) {
 		return reply, fmt.Errorf("无法核验运行实例，未对 PID 执行操作：%w", err)
 	}
 	defer conn.Close()
+	if op == "status" {
+		stopCancel := context.AfterFunc(ctx, func() { conn.Close() })
+		defer stopCancel()
+	}
 	deadline, _ := ctx.Deadline()
 	if err := conn.SetDeadline(deadline); err != nil {
 		return reply, err
@@ -129,6 +136,9 @@ func Inspect(ctx context.Context, c instance.Config) (Status, error) {
 	if err != nil {
 		local.State = "unknown"
 		local.addReason("identity_unverified")
+		if ctx.Err() == nil && (errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, context.DeadlineExceeded)) {
+			local.addReason("control_timeout")
+		}
 		return local, err
 	}
 	result := reply.Status

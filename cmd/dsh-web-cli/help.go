@@ -23,7 +23,7 @@ type section struct {
 
 var catalog = []section{
 	{"日常使用", []commandSpec{
-		{"status", "查看运行状态", "status [--stable-for DURATION]", "read", true, "例：dsh-web-cli status --json --stable-for 15s\n连续检查同一实例，窗口 1s 至 5m。Web 就绪不代表工作区正常。"},
+		{"status", "查看运行状态", "status [--watch] [--stable-for DURATION [--warmup DURATION]]", "read", true, "例：dsh-web-cli status --watch --warmup 20s --stable-for 15s\n--watch 仅文本，未指定窗口时持续到 Ctrl-C 或状态异常。\n连续窗口 1s 至 5m；可选预热 1s 至 2m，不计入窗口。Web 就绪不代表工作区正常。"},
 		{"url", "获取登录链接（敏感）", "url [--raw]", "credential", false, "--raw 仅输出链接。不要把链接交给 Agent、日志或工单。"},
 		{"start", "后台启动", "start", "write", true, "仅启动已安装的手动实例。首次安装请查看 help install。"},
 		{"stop", "优雅停止", "stop", "write", true, "等待约 30 秒，不按端口强杀。托管实例请查看 help service。"},
@@ -31,7 +31,7 @@ var catalog = []section{
 		{"logs", "查看管理事件", "logs [N]", "read", true, "默认 40 条，范围 1 至 10000。不输出上游原始日志。"},
 	}},
 	{"安装与诊断", []commandSpec{
-		{"doctor", "检查环境和实例配置", "doctor", "read", true, "新装前请先选定 DSH_WEB_HOME 和 DSH_WEB_PORT。不会启动 Host。"},
+		{"doctor", "检查环境和启动状态", "doctor [--startup]", "read", true, "新装前请先选定 DSH_WEB_HOME 和 DSH_WEB_PORT。不会启动 Host。\n--startup 查看本轮启动阶段、耗时和当前认证探测，不会重启。"},
 		{"install", "在空目录安装并启动", "install [--port PORT] [--no-autostart]", "write", true, "管理目录 ~/.local/share/dsh-web-cli-go，端口 3080。数据目录按 DSH_WEB_DSH_HOME、DSH_HOME、~/.dsh 选择。已有数据先看 help adopt。\n需要兼容的 Node 和 npm。新装仅支持 web，不注册系统自启。"},
 		{"version", "查看管理器和 DSH 版本", "version", "read", true, "--version 只显示管理器版本；version 另查磁盘和运行中的 DSH。"},
 		{"check", "检查版本，不升级", "check", "read", true, "stable 查询本地固定版本；latest、next、alpha 访问 registry。"},

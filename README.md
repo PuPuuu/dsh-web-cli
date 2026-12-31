@@ -8,13 +8,13 @@
 
 ## TL;DR：交给 AI Agent 安装
 
-**已经用过 DSH？** [先确认历史会话在哪](docs/reusing-existing-home.md)。新装默认使用 `DSH_HOME` 或 `~/.dsh`，遇到已有数据会停下。**已装 v0.1.0？** [只更新 CLI](docs/go-preview.md#更新已有-go-实例)，不重装、不自动切换目录。
+**已经用过 DSH？** [先确认历史会话在哪](docs/reusing-existing-home.md)。新装默认使用 `DSH_HOME` 或 `~/.dsh`，遇到已有数据会停下。**已装旧版 Go CLI？** [只更新 CLI](docs/go-preview.md#更新已有-go-实例)，不重装、不自动切换目录。
 
 把这段话复制给能操作本机终端的 Agent。它负责安装和检查，你自己登录并在 **Models** 里配置账户或 API 密钥。
 
 ```text
-请按以下指南在本机安装 dsh-web-cli v0.2.0，确认是全新环境后启动 DSH：
-https://github.com/shkey/dsh-web-cli/blob/v0.2.0/docs/automation.md
+请按以下指南在本机安装 dsh-web-cli v0.3.0，确认是全新环境后启动 DSH：
+https://github.com/shkey/dsh-web-cli/blob/v0.3.0/docs/automation.md
 先只读检查依赖、目录和端口，说明下载来源、写入位置和启动影响，等我确认。
 发现 ~/.dsh、DSH_HOME、已有实例或检查失败就停下。不要覆盖、迁移、注册自启或获取登录链接。
 完成后报告版本、端口和连续 15 秒的 Web 检查结果，告诉我如何自行登录。
@@ -38,24 +38,24 @@ https://github.com/shkey/dsh-web-cli/blob/v0.2.0/docs/automation.md
 
 ### 1. 下载并校验
 
-按系统和芯片选**一个**压缩包，和 [checksums.txt](https://github.com/shkey/dsh-web-cli/releases/download/v0.2.0/checksums.txt) 放进同一个新目录。也可以[用终端下载并自动校验](docs/go-preview.md#终端下载)。
+按系统和芯片选**一个**压缩包，和 [checksums.txt](https://github.com/shkey/dsh-web-cli/releases/download/v0.3.0/checksums.txt) 放进同一个新目录。也可以[用终端下载并自动校验](docs/go-preview.md#终端下载)。
 
 | 系统 | ARM64 | x86-64 |
 | --- | --- | --- |
-| macOS | [Apple Silicon（M 系列）](https://github.com/shkey/dsh-web-cli/releases/download/v0.2.0/dsh-web-cli_0.2.0_darwin_arm64.tar.gz) | [Intel](https://github.com/shkey/dsh-web-cli/releases/download/v0.2.0/dsh-web-cli_0.2.0_darwin_amd64.tar.gz) |
-| Linux | [arm64 / aarch64](https://github.com/shkey/dsh-web-cli/releases/download/v0.2.0/dsh-web-cli_0.2.0_linux_arm64.tar.gz) | [amd64 / x86_64](https://github.com/shkey/dsh-web-cli/releases/download/v0.2.0/dsh-web-cli_0.2.0_linux_amd64.tar.gz) |
+| macOS | [Apple Silicon（M 系列）](https://github.com/shkey/dsh-web-cli/releases/download/v0.3.0/dsh-web-cli_0.3.0_darwin_arm64.tar.gz) | [Intel](https://github.com/shkey/dsh-web-cli/releases/download/v0.3.0/dsh-web-cli_0.3.0_darwin_amd64.tar.gz) |
+| Linux | [arm64 / aarch64](https://github.com/shkey/dsh-web-cli/releases/download/v0.3.0/dsh-web-cli_0.3.0_linux_arm64.tar.gz) | [amd64 / x86_64](https://github.com/shkey/dsh-web-cli/releases/download/v0.3.0/dsh-web-cli_0.3.0_linux_amd64.tar.gz) |
 
 在下载目录打开终端，计算 SHA-256（Linux 没有 `shasum` 时改用 `sha256sum`，去掉 `-a 256`）。
 
 ```bash
-shasum -a 256 dsh-web-cli_0.2.0_*.tar.gz
+shasum -a 256 dsh-web-cli_0.3.0_*.tar.gz
 ```
 
 与清单里**同名文件**的摘要完全一致后，再解压到新目录。发行包未签名、未公证，请核实来源，不要关闭系统安全检查。
 
 ```bash
-mkdir -m 700 "$HOME/dsh-web-cli-0.2.0" &&
-  tar -xzf dsh-web-cli_0.2.0_*.tar.gz -C "$HOME/dsh-web-cli-0.2.0"
+mkdir -m 700 "$HOME/dsh-web-cli-0.3.0" &&
+  tar -xzf dsh-web-cli_0.3.0_*.tar.gz -C "$HOME/dsh-web-cli-0.3.0"
 ```
 
 ### 2. 安装并启动 DSH
@@ -63,7 +63,7 @@ mkdir -m 700 "$HOME/dsh-web-cli-0.2.0" &&
 在未设置 `DSH_HOME` 或 `DSH_WEB_*` 的干净终端中，检查管理目录 `~/.local/share/dsh-web-cli-go` 和数据目录 `~/.dsh` 尚不存在，端口 `3080` 空闲。预检失败就停下，查看[常见问题](docs/go-preview.md#常见问题faq)。
 
 ```bash
-cd "$HOME/dsh-web-cli-0.2.0" &&
+cd "$HOME/dsh-web-cli-0.3.0" &&
   ./dsh-web-cli doctor &&
   ./dsh-web-cli install --no-autostart
 ```
@@ -75,7 +75,7 @@ cd "$HOME/dsh-web-cli-0.2.0" &&
 无论是自己安装还是由 Agent 代装，按本文路径装好后，在自己的终端执行：
 
 ```bash
-"$HOME/dsh-web-cli-0.2.0/dsh-web-cli" url
+"$HOME/dsh-web-cli-0.3.0/dsh-web-cli" url
 ```
 
 在本机浏览器打开完整链接。**链接就是登录凭据，不要发给他人或 Agent。**
@@ -84,7 +84,7 @@ cd "$HOME/dsh-web-cli-0.2.0" &&
 
 ## 日常使用
 
-新开终端后回到 `~/dsh-web-cli-0.2.0`，按需选一条。端口已保存，不用重新安装。
+新开终端后回到 `~/dsh-web-cli-0.3.0`，按需选一条。端口已保存，不用重新安装。
 
 | 我想…… | 命令 |
 | --- | --- |
@@ -93,6 +93,8 @@ cd "$HOME/dsh-web-cli-0.2.0" &&
 | 停止实例，保留数据 | `./dsh-web-cli stop` |
 | 启动已停止的实例 | `./dsh-web-cli start` |
 | 排查启动失败 | `./dsh-web-cli doctor` |
+
+**启动后一会儿能访问、一会儿超时？** 先检查状态，不要连续重启。v0.3.0 可用 `doctor --startup` 回看启动耗时，或用 `status --watch` 观察恢复。[启动诊断说明](docs/go-preview.md#启动诊断)。
 
 ## 能跟进官方 DSH 的新版本吗？
 
@@ -103,7 +105,7 @@ cd "$HOME/dsh-web-cli-0.2.0" &&
 DSH_WEB_CHANNEL=latest ./dsh-web-cli check
 ```
 
-CLI `v0.2.0` 默认安装 DSH `0.3.0-rc.5`，也支持 `0.4.0-rc.1` 和 `0.4.0-rc.2`。查到更高版本不等于能直接装。独立实例可停机备份后[升级到新目录](docs/maintenance.md#3-旁路升级与撤回)，保留原实例；接管了外部数据的实例不适用。[如何判断能否升级](docs/go-preview.md#跟进官方版本)
+CLI `v0.3.0` 默认安装 DSH `0.3.0-rc.5`，也支持 `0.4.0-rc.1` 和 `0.4.0-rc.2`。查到更高版本不等于能直接装。独立实例可停机备份后[升级到新目录](docs/maintenance.md#3-旁路升级与撤回)，保留原实例；接管了外部数据的实例不适用。[如何判断能否升级](docs/go-preview.md#跟进官方版本)
 
 ## 更多文档
 

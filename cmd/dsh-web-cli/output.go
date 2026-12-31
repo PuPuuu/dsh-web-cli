@@ -167,6 +167,15 @@ func (o *output) showStatus(st manager.Status, installed bool) {
 		label = "尚未安装"
 	}
 	fmt.Fprintf(o.text, "%s  ·  127.0.0.1:%d\n", label, st.Port)
+	if s := st.Startup; s != nil {
+		fmt.Fprintf(o.text, "启动记录  %s\n", phaseText(s.Phase))
+	}
+	if a := st.Observation; a != nil {
+		fmt.Fprintf(o.text, "本次观察  %s · %d 次 · 连续 %.1fs · 重置 %d 次\n", phaseText(a.Phase), a.Samples, float64(a.ContinuousMS/100)/10, a.Resets)
+		if a.LastFailure != nil {
+			fmt.Fprintf(o.text, "最近失败  %s\n", probeText(a.LastFailure))
+		}
+	}
 	if st.RunningVersion != nil {
 		fmt.Fprintln(o.text, "DSH       ", *st.RunningVersion)
 	}
@@ -175,6 +184,9 @@ func (o *output) showStatus(st manager.Status, installed bool) {
 	}
 	if st.Supervisor != nil {
 		fmt.Fprintln(o.text, "监管 PID  ", *st.Supervisor)
+	}
+	if st.Probe != nil && !st.WebReady {
+		fmt.Fprintln(o.text, "当前探测 ", probeText(st.Probe))
 	}
 	if len(st.ReasonCodes) > 0 {
 		fmt.Fprintln(o.text, "原因      ", strings.Join(st.ReasonCodes, ", "))
@@ -188,6 +200,8 @@ func (o *output) showStatus(st manager.Status, installed bool) {
 		fmt.Fprintln(o.text, "\n手动实例可用 dsh-web-cli start 启动。")
 	case st.State == "unknown":
 		fmt.Fprintln(o.text, "\n请核实运行记录，不要删除锁或强杀进程。")
+	case st.State == "stabilizing":
+		fmt.Fprintln(o.text, "\n未完成连续检查，不能据此判定服务已停止。")
 	case st.Reason == "auth_unavailable":
 		fmt.Fprintln(o.text, "\n认证探测暂不可用，先用 status --stable-for 15s 复核。")
 	case st.State == "degraded":
