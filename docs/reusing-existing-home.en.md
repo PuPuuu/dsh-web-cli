@@ -8,6 +8,16 @@
 
 **Legacy Bash installations.** A recognized, stopped legacy Bash installation with the default web profile can be copied into a new root without changing its version. For an existing external home, explicit same-version `migrate --reuse-home` with a verified offline copy can preserve a custom non-desktop profile. See [maintenance](maintenance.md#english). Keep your original launcher, version, data home, profile, checkout and service settings. Do not reinstall over them, point the new manager at `~/.dsh`, or copy files into a new instance to bypass the checks.
 
+## Web model setup
+
+Chats can be visible while the model picker only lists the built-in account. A provider such as Magpie may have configured `~/.dsh` while an older Web instance still uses its own data home. Even in one home, desktop and Web profiles can differ. A restart does not import providers.
+
+Run `./dsh-web-cli profile --data-home` for the installed data root and `./dsh-web-cli profile` for the active profile directory. On v0.2.0 use `data.data_home` from `profile --json`. If a provider setup tool supports both targets, stop writers and make a private cold backup before directing it there. Do not start another Host. Otherwise configure the endpoint, protocol, models and credentials yourself in **Models** on the Web instance. Do not replace the entire profile or credential store. A tool integration like Magpie Artifacts MCP is optional and separate from model selection.
+
+For DSH 0.3.0-rc.5, check `llm-pi-ai` → `config.providers` in the active profile's `cordis.patch.yml`. Each `apiKeyEnv` is a reference, not the key itself. The `provider` and `model` in `agent-default-model` must identify the same configured route. Do not import executable MCP commands from another profile without reviewing them.
+
+Start the original instance if stopped, sign in with a fresh link and verify the default model in a new chat. `web_ready` does not verify model access. No reinstall, adoption or session transfer is required.
+
 ## Updating the CLI
 
 Extract the verified v0.2.0 binary into a new directory and keep the old one. With the same user, manager root and environment, check `--version`, `doctor`, `version` and `status --json` using the new executable. Do not run `install` or `adopt` to upgrade an existing Go instance. The saved port and data root stay in effect.

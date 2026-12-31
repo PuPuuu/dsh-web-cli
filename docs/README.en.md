@@ -77,6 +77,8 @@ After the agent confirms Web readiness or you see `Web 已就绪`, run this your
 
 Open the entire link in your local browser. A bare request to the root can return 401. Configure your provider in **Models**. Listening on `127.0.0.1` does not prevent outbound requests.
 
+**Chats visible but custom models missing?** Use `dsh-web-cli profile --data-home` to [check the provider setup target](reusing-existing-home.en.md#web-model-setup), including for Magpie.
+
 ## Daily use
 
 Return to `~/dsh-web-cli-0.2.0` in a new terminal. The port is saved. Choose one command at a time.

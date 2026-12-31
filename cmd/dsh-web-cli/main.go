@@ -49,6 +49,7 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 	}
 	var port string
 	var needsInstance bool
+	var dataHome bool
 	logCount := 40
 	var stableFor time.Duration
 	switch op {
@@ -111,10 +112,18 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 		if len(rest) > 1 || len(rest) == 1 && rest[0] != "--managed" && rest[0] != "--handshake" {
 			return errUsage
 		}
+	case "profile":
+		if len(rest) != 0 {
+			if len(rest) != 1 || rest[0] != "--data-home" {
+				return errUsage
+			}
+			dataHome = true
+			needsInstance = true
+		}
 	case "start", "stop", "restart":
 		needsInstance = true
 		fallthrough
-	case "profile", "version", "check", "doctor":
+	case "version", "check", "doctor":
 		if len(rest) > 0 {
 			return errUsage
 		}
@@ -157,7 +166,11 @@ func (o *output) dispatch(ctx context.Context, args []string) error {
 		return o.start(ctx, c)
 	case "profile":
 		o.data = map[string]string{"name": c.Profile, "path": c.ProfilePath(), "data_home": c.Data}
-		fmt.Fprintln(o.text, c.ProfilePath())
+		if dataHome {
+			fmt.Fprintln(o.text, c.Data)
+		} else {
+			fmt.Fprintln(o.text, c.ProfilePath())
+		}
 		return nil
 	case "version":
 		fmt.Fprintf(o.text, "dsh-web-cli  %s (%s)\n", version, commit)
@@ -295,6 +308,9 @@ func (o *output) doctor(ctx context.Context, c instance.Config, installed bool) 
 		official = &same
 		if !same {
 			fmt.Fprintln(o.text, "注意：当前数据目录与官方 DSH 默认目录不同。历史会话可能在另一目录；不会自动切换或合并。")
+			if installed {
+				fmt.Fprintln(o.text, "找不到自定义模型？用 dsh-web-cli profile --data-home 核对提供方配置工具的目标目录，再检查当前 profile 的 Models 设置。")
+			}
 		}
 	}
 	codes := []string{}

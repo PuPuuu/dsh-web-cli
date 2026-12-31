@@ -35,7 +35,7 @@ var catalog = []section{
 		{"install", "在空目录安装并启动", "install [--port PORT] [--no-autostart]", "write", true, "管理目录 ~/.local/share/dsh-web-cli-go，端口 3080。数据目录按 DSH_WEB_DSH_HOME、DSH_HOME、~/.dsh 选择。已有数据先看 help adopt。\n需要兼容的 Node 和 npm。新装仅支持 web，不注册系统自启。"},
 		{"version", "查看管理器和 DSH 版本", "version", "read", true, "--version 只显示管理器版本；version 另查磁盘和运行中的 DSH。"},
 		{"check", "检查版本，不升级", "check", "read", true, "stable 查询本地固定版本；latest、next、alpha 访问 registry。"},
-		{"profile", "显示 profile 路径", "profile", "read", true, "路径可能含用户名，对外分享前请脱敏。"},
+		{"profile", "显示 profile 或数据目录", "profile [--data-home]", "read", true, "默认显示 profile 目录。--data-home 只显示已安装实例的数据根，供配置模型提供方时核对。路径可能含用户名，对外分享前请脱敏。"},
 		{"run", "前台监管", "run", "foreground", false, "使用 Ctrl-C 退出。日常后台启动请用 start。"},
 	}},
 	{"维护与恢复", []commandSpec{

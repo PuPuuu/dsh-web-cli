@@ -117,6 +117,55 @@ func TestMachineLifecycle(t *testing.T) {
 	jsonCall(t, 1, "logs", "--json")
 }
 
+func TestProfileDataHomeForProviderSetup(t *testing.T) {
+	c := testInstance(t)
+	official := filepath.Join(os.Getenv("HOME"), "other DSH")
+	t.Setenv("DSH_HOME", official)
+	put(t, filepath.Join(c.ProfilePath(), "package.json"), "{}")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"profile"}, c.ProfilePath()},
+		{[]string{"profile", "--data-home"}, c.Data},
+	} {
+		var out bytes.Buffer
+		if err := invoke(t.Context(), tc.args, &out, &out); err != nil || out.String() != tc.want+"\n" {
+			t.Fatalf("%v: expected only the saved path, err=%v", tc.args, err)
+		}
+	}
+	data := jsonCall(t, 0, "profile", "--data-home", "--json")["data"].(map[string]any)
+	if data["data_home"] != c.Data || data["path"] != c.ProfilePath() || data["name"] != c.Profile {
+		t.Fatal("profile JSON changed")
+	}
+	jsonCall(t, 2, "profile", "--data-home", "extra", "--json")
+	var out bytes.Buffer
+	if err := invoke(t.Context(), []string{"doctor"}, &out, &out); err != nil || !strings.Contains(out.String(), "profile --data-home") {
+		t.Fatal("missing isolated provider setup hint", err)
+	}
+	if _, err := os.Stat(official); !os.IsNotExist(err) {
+		t.Fatal("created another DSH home")
+	}
+	t.Setenv("DSH_HOME", c.Data)
+	out.Reset()
+	if err := invoke(t.Context(), []string{"doctor"}, &out, &out); err != nil || strings.Contains(out.String(), "profile --data-home") {
+		t.Fatal("unexpected isolated provider hint", err)
+	}
+}
+
+func TestProfileDataHomeRequiresInstallation(t *testing.T) {
+	testInstance(t)
+	root := filepath.Join(os.Getenv("HOME"), "fresh")
+	t.Setenv("DSH_WEB_HOME", root)
+	jsonCall(t, 0, "profile", "--json")
+	if jsonCall(t, 1, "profile", "--data-home", "--json")["error"].(map[string]any)["code"] != "not_installed" {
+		t.Fatal("returned a prospective path as a configuration target")
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatal("created manager root")
+	}
+}
+
 func TestAgentErrorsDoNotMutateOrEcho(t *testing.T) {
 	c := testInstance(t)
 	dst := filepath.Join(filepath.Dir(c.Root), "unused")
